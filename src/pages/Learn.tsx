@@ -3,7 +3,7 @@ import { Chess } from 'chess.js'
 import { ArrowRight, Blocks, BookOpen, Brain, Castle, Check, ChevronRight, Compass, Crown, Eye, Flag, Gauge, Lightbulb, Puzzle, RotateCcw, Shield, Swords, TriangleAlert, type LucideIcon } from 'lucide-react'
 import { Head, San, Txt } from '../components/common.tsx'
 import { Practice } from '../components/Practice.tsx'
-import { Ring } from '../components/ui.tsx'
+import { Count, Ring } from '../components/ui.tsx'
 import { Board, type BoardMove } from '../components/Board.tsx'
 import { CATEGORIES, LESSONS, type ExerciseStep, type Lesson, type Step } from '../content/lessons.ts'
 import { count, update, useStore } from '../state/store.ts'
@@ -33,6 +33,7 @@ function LessonView({ l }: { l: Lesson }) {
   useEffect(() => { if (i === l.steps.length) update((st) => { const x = (st.lessons[l.id] ??= { done: [], finished: false }); const was = x.finished; x.finished = l.steps.every((q, k) => q.type === 'puzzles' || x.done.includes(k)); if (x.finished && !was) count(st, 'lektionen') }) }, [i])
   return <>
     <Head title={l.title} text={l.intro} />
+    <Count n={LESSONS.filter((x) => s.lessons[x.id]?.finished).length} of={LESSONS.length} what="Lektionen abgeschlossen" />
     <div className="steps" role="tablist" aria-label="Schritte">{[...l.steps, null].map((q: Step | null, k) => <button key={k} role="tab" aria-selected={k === i} className={(k === i ? 'on ' : '') + (p?.done.includes(k) || (!q && p?.finished) ? 'ok' : '')} onClick={() => setI(k)} title={q?.title ?? 'Zusammenfassung'}><i /><span>{q?.title ?? 'Zusammenfassung'}</span></button>)}</div>
     {!step ? <Summary l={l} next={nx} open={l.steps.flatMap((q, k) => (q.type !== 'puzzles' && !p?.done.includes(k) ? [{ k, title: q.title }] : []))} onOpen={setI} />
       : step.type === 'text' ? <div className="play-grid"><div className="board-col"><Board fen={step.fen} arrows={step.arrows?.map(([from, to]) => ({ from, to, tone: 'best' }))} marks={step.marks} /></div><section className="panel"><h2>{step.title}</h2><p className="prose"><Txt>{step.text}</Txt></p><div className="actions"><button className="btn main" onClick={next}>Weiter<ArrowRight size={16} /></button></div></section></div>

@@ -6,7 +6,7 @@ import { Board, type Arrow, type BoardMove } from './Board.tsx'
 import { MoveList, San, Txt } from './common.tsx'
 import { describeMove, describeSolution } from '../chess/describe.ts'
 import { THEMES } from '../data.ts'
-import { addMistake, recordPuzzle } from '../state/store.ts'
+import { addMistake, markSolved, recordPuzzle } from '../state/store.ts'
 import { go, moveSound, sound } from '../ui.ts'
 import { isError, VERDICT, type Verdict } from '../chess/classify.ts'
 import { pvToSan } from '../chess/uci.ts'
@@ -29,7 +29,7 @@ function slipText(r: MoveReview) {
 export function PuzzleRunner({ item, rated, onNext, nextTitle = 'Nächste Aufgabe', onResult, side: extra }: { item: PuzzleItem; rated: boolean; onNext: () => void; nextTitle?: string; onResult?: (ok: boolean) => void; side?: React.ReactNode }) {
   const [moves, setMoves] = useState<string[]>([]), [state, setState] = useState<'run' | 'solved' | 'shown'>('run'), [hint, setHint] = useState(0), [wrong, setWrong] = useState<string | null>(null), [clean, setClean] = useState(true)
   const [marks, setMarks] = useState<Record<number, Verdict>>({}), [slip, setSlip] = useState<MoveReview | null>(null), ac = useRef(new AbortController())
-  const booked = useRef(false), timers = useRef<number[]>([])
+  const booked = useRef(false), told = useRef(false), timers = useRef<number[]>([])
   const seq = item.setup ? [item.setup, ...item.solution] : item.solution, off = item.setup ? 1 : 0
   const c = new Chess(item.fen), sans: string[] = []; for (const u of moves) sans.push(c.move(split(u)).san)
   const fen = c.fen(), start = new Chess(item.fen); if (item.setup) start.move(split(item.setup))
@@ -42,7 +42,7 @@ export function PuzzleRunner({ item, rated, onNext, nextTitle = 'Nächste Aufgab
 
   const names = THEMES.filter((t) => t.tags.some((x) => item.themes.includes(x)))
   const book = (ok: boolean) => { if (booked.current) return; booked.current = true; recordPuzzle(item.id, names.map((t) => t.id), item.rating, ok, rated); onResult?.(ok) }
-  const finish = (how: 'solved' | 'shown') => { setState(how); sound(how === 'solved' ? 'good' : 'end') }
+  const finish = (how: 'solved' | 'shown') => { setState(how); if (how === 'solved' && !told.current) markSolved(item.id); sound(how === 'solved' ? 'good' : 'end') }
   const play = (m: BoardMove) => {
     const mv = new Chess(fen).move(m), uci = mv.from + mv.to + (mv.promotion ?? '')
     if (checkPuzzleMove(fen, uci, item.solution[step])) {
@@ -51,12 +51,12 @@ export function PuzzleRunner({ item, rated, onNext, nextTitle = 'Nächste Aufgab
       later(() => { const r = new Chess(fen); r.move(m); setMoves([...now, item.solution[step + 1]]); moveSound(r.move(split(item.solution[step + 1])).san) }, 450)
     } else { sound('bad'); setWrong(mv.san); setSlip(null); void rateMove(fen, uci, { book: false, signal: ac.current.signal }).then(setSlip).catch(() => {}); setClean(false); book(false); addMistake(fen, mv.san, new Chess(fen).move(split(item.solution[step])).san, 'Taktik') }
   }
-  const help = () => { setHint(hint + 1); setClean(false); if (hint >= 1) book(false) }
+  const help = () => { setHint(hint + 1); setClean(false); if (hint >= 1) { told.current = true; book(false) } }
   const show = () => {
     book(false); setClean(false); setWrong(null); setState('shown')
     const rest = seq.slice(moves.length)
-    const r = new Chess(fen), told = rest.map((u) => r.move(split(u)).san)
-    rest.forEach((_, i) => later(() => { moveSound(told[i]); setMoves([...moves, ...rest.slice(0, i + 1)]) }, 300 + i * 750))
+    const r = new Chess(fen), names = rest.map((u) => r.move(split(u)).san)
+    rest.forEach((_, i) => later(() => { moveSound(names[i]); setMoves([...moves, ...rest.slice(0, i + 1)]) }, 300 + i * 750))
   }
   const exp = item.solution[step], arrows: Arrow[] = mine && hint > 1 ? [{ ...split(exp), tone: 'hint' }] : [], over = state !== 'run'
   return <div className="play-grid">

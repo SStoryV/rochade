@@ -12,7 +12,9 @@ import { dailyIndex, itemAt } from '../chess/puzzle.ts'
 import { insights } from '../state/insights.ts'
 import { backupDue, doneOf, GOALS, makePlan, nextLine, secondsToday, stale } from '../state/plan.ts'
 import { categoryOf, streakOf } from '../state/rank.ts'
-import { dueKeys, MASTERED_BOX } from '../state/srs.ts'
+import { dueKeys } from '../state/srs.ts'
+import { standOf } from '../state/stand.ts'
+import { StandBar } from '../components/Stand.tsx'
 import { today, update, useStore, type Kind, running } from '../state/store.ts'
 import { lineKey } from '../components/Trainer.tsx'
 import { go } from '../ui.ts'
@@ -47,7 +49,7 @@ function DailyCard({ done }: { done?: boolean }) {
 
 export default function Home() {
   const s = useStore(), daily = s.daily[today()], tips = insights(s).slice(0, 3), n = nextLine(s), streak = streakOf(s.time), due = dueKeys(s.srs).length, planned = s.plan?.items.some((x) => x.kind === 'wiederholt' && doneOf(s, x) < x.need)
-  const list = courses().map((c) => ({ c, last: Math.max(0, ...c.lines.map((l) => s.srs[lineKey(l)]?.last ?? 0)), mine: s.repertoire.includes(c.id), m: c.lines.filter((l) => (s.srs[lineKey(l)]?.box ?? 0) >= MASTERED_BOX).length })).sort((a, b) => +b.mine - +a.mine || b.last - a.last).slice(0, 12)
+  const list = courses().map((c) => ({ c, last: Math.max(0, ...c.lines.map((l) => s.srs[lineKey(l)]?.last ?? 0)), mine: s.repertoire.includes(c.id) })).sort((a, b) => +b.mine - +a.mine || b.last - a.last).slice(0, 12)
   const late = due > 0 && !planned, unsaved = backupDue(s), T = { good: TrendingUp, warn: TriangleAlert, info: Microscope }
   return <div className="home">
     <Head title="Start" text={new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })}><a className="chip only-n" href="#/fortschritt" aria-label={`${streak} Tage in Folge`}><Flame size={17} />{streak}</a><button className="icon only-n" aria-label="Suche" onClick={() => dispatchEvent(new Event('suche'))}><Search size={21} /></button></Head>
@@ -55,7 +57,7 @@ export default function Home() {
       {(late || unsaved) && <div className="rows-card">{late && <Row icon={RotateCcw} title={`${due} fällig zur Wiederholung`} text="Seit deinem Plan dazugekommen" href="wiederholen" />}{unsaved && <Row icon={ShieldCheck} title="Sicherung speichern" text={s.backup ? 'Die letzte ist über einen Monat alt' : 'Du hast noch keine Sicherungsdatei'} href="einstellungen" />}</div>}</div></div>
     {n && <a className="panel onward" href={`#/eroeffnungen/kurs/${n.course.id}/${n.line.id}`}><Mini fen={n.line.fens[Math.min(n.line.fens.length - 1, 10)]} flip={n.course.side === 'b'} /><div><small>Deine nächste Variante</small><h2>{n.line.name}</h2><p>{n.course.title}{n.line.summary && `. ${n.line.summary}`}</p></div><span className="btn">Lernen<ArrowRight size={16} /></span></a>}
     {tips.length > 0 && <Section title="Das fällt in deinen Daten auf" more={<a href="#/fortschritt">Alle Auswertungen</a>}><div className="tips">{tips.map((x) => { const I = T[x.tone]; return <a key={x.id} className={'tip ' + x.tone} href={'#/' + x.href}><I size={20} /><b>{x.title}</b><p>{x.text}</p><span>{x.cta}<ArrowRight size={15} /></span></a> })}</div></Section>}
-    <Section title="Eröffnungen" more={<a href="#/eroeffnungen">Alle Kurse</a>}><Shelf label="Eröffnungen">{list.map(({ c, m }) => <a className="tile op" key={c.id} href={`#/eroeffnungen/kurs/${c.id}`}><Mini fen={c.lines[0].fens[Math.min(c.lines[0].fens.length - 1, 8)]} flip={c.side === 'b'} /><b>{c.title.replace(/ \(.*/, '')}</b><small>{m} von {c.lines.length} beherrscht</small></a>)}</Shelf></Section>
+    <Section title="Eröffnungen" more={<a href="#/eroeffnungen">Alle Kurse</a>}><Shelf label="Eröffnungen">{list.map(({ c }) => <a className={'tile op ' + standOf(s, c).tone} key={c.id} href={`#/eroeffnungen/kurs/${c.id}`}><Mini fen={c.lines[0].fens[Math.min(c.lines[0].fens.length - 1, 8)]} flip={c.side === 'b'} /><b>{c.title.replace(/ \(.*/, '')}</b><StandBar x={standOf(s, c)} /></a>)}</Shelf></Section>
     <GameList games={s.games.slice(0, 4)} />
   </div>
 }

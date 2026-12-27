@@ -3,7 +3,7 @@ import { Check, ChevronRight, Play } from 'lucide-react'
 import { Head, Txt } from '../components/common.tsx'
 import { Mini } from '../components/Mini.tsx'
 import { Practice } from '../components/Practice.tsx'
-import { Section } from '../components/ui.tsx'
+import { Count, Section } from '../components/ui.tsx'
 import { EG_GROUPS, ENDGAMES, type Endgame } from '../content/endgames.ts'
 import { nextEndgame } from '../state/endgames.ts'
 import { count, update, useStore } from '../state/store.ts'
@@ -22,6 +22,7 @@ function Play1({ e }: { e: Endgame }) {
   const s = useStore(), [n, setN] = useState(0), nx = nextEndgame(s, e.id), st = s.endgames[e.id]
   const rec = (f: (x: { tries: number; wins: number; best: number }) => void) => update((x) => { f((x.endgames[e.id] ??= { tries: 0, wins: 0, best: 0 })) })
   return <><Head title={e.title} text={EG_GROUPS.find((g) => g.id === e.group)!.title}>{st?.wins ? <span className="tag good"><Check size={13} />Geschafft</span> : null}</Head>
+    <Count n={ENDGAMES.filter((x) => s.endgames[x.id]?.wins).length} of={ENDGAMES.length} what="Endspielen geschafft" />
     <Practice key={n} title="Der Plan" prompt={e.idea} fen={e.fen} goal={e.goal} nextTitle={`Weiter: ${nx.title}`} onTry={() => rec((x) => { x.tries++ })} onNext={() => { go('endspiele/' + nx.id); setN(n + 1) }}
       onDone={(m) => { rec((x) => { x.wins++; x.best = x.best ? Math.min(x.best, m) : m }); update((x) => count(x, 'endspiele')) }}><ol className="plan-steps">{e.steps.map((t) => <li key={t}><Txt>{t}</Txt></li>)}</ol></Practice></>
 }

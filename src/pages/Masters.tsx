@@ -4,7 +4,7 @@ import { ArrowRight, ChevronRight, Eye, Lightbulb, Microscope, Pause, Play, Rota
 import { Board, type Arrow, type BoardMove } from '../components/Board.tsx'
 import { Bar, Head, MoveList, Nav, San, Seg, Txt } from '../components/common.tsx'
 import { Mini } from '../components/Mini.tsx'
-import { Section, Stat } from '../components/ui.tsx'
+import { Count, Section, Stat } from '../components/ui.tsx'
 import { VIcon } from '../components/VerdictIcon.tsx'
 import { describeMove } from '../chess/describe.ts'
 import { VERDICT, type Verdict } from '../chess/classify.ts'
@@ -31,8 +31,9 @@ export default function Masters({ route }: { route: string[] }) {
 }
 
 function One({ g, view }: { g: MasterGame; view: boolean }) {
-  const line = useMemo(() => lineOf(g), [g]), [n, setN] = useState(0), [busy, setBusy] = useState(false)
+  const s = useStore(), line = useMemo(() => lineOf(g), [g]), [n, setN] = useState(0), [busy, setBusy] = useState(false)
   return <><Head title={g.title} text={`${g.white} – ${g.black}, ${g.place} ${g.year}`}><Seg className={busy && !view ? 'hide-n' : ''} label="Ansicht" value={view ? 'ansehen' : 'raten'} onChange={(v) => go(`meister/${g.id}${v === 'ansehen' ? '/ansehen' : ''}`)} items={[{ id: 'raten', title: 'Mitraten' }, { id: 'ansehen', title: 'Ansehen' }]} /></Head>
+    <Count n={MASTERS.filter((x) => s.masters[x.id]).length} of={MASTERS.length} what="Meisterpartien mitgeraten" />
     {view ? <Viewer g={g} line={line} /> : <Guess key={n} g={g} line={line} again={() => setN(n + 1)} onStart={() => setBusy(true)} />}</>
 }
 

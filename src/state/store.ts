@@ -28,7 +28,7 @@ export interface LiveGame { id: string; moves: string[]; color: 'w' | 'b'; level
 export type Mode = 'bot' | 'trainer' | 'zwei' | 'import'
 export type Category = 'bullet' | 'blitz' | 'schnell' | 'frei'
 export interface Mistake { fen: string; played: string; expected: string; source: string; count: number; last: number; /** Fundstellen als Partie:Halbzug. */ games?: string[]; task?: Omit<Task, 'fen' | 'played' | 'expected' | 'ply'> }
-export interface LineStat { guided: number; tests: number; perfect: number }
+export interface LineStat { guided: number; tests: number; perfect: number; /** Beim Üben fehlerfrei und ohne Tipp. */ clean?: number }
 export type Area = 'eroeffnungen' | 'taktik' | 'spielen' | 'lernen' | 'analyse'
 /** Was an einem Tag geschafft wurde. Daraus liest der Trainingsplan seinen Stand. */
 export type Kind = 'aufgaben' | 'varianten' | 'wiederholt' | 'partien' | 'lektionen' | 'endspiele' | 'sprint' | 'felder' | 'meister' | 'karten'
@@ -39,7 +39,7 @@ export interface Run { at: number; score: number }
 export interface State {
   v: 1; savedAt: number; settings: Settings
   srs: Record<string, Card>; lines: Record<string, LineStat>
-  puzzles: { rating: number; solved: number; failed: number; streak: number; best: number; themes: Record<string, [number, number]>; recent: string[] }
+  puzzles: { rating: number; solved: number; failed: number; streak: number; best: number; themes: Record<string, [number, number]>; recent: string[]; /** Jede selbst gelöste Aufgabe einmal. */ done: string[] }
   mistakes: Record<string, Mistake>; lessons: Record<string, { done: number[]; finished: boolean }>
   time: Record<string, Partial<Record<Area, number>>>; games: SavedGame[]; live: LiveGame | null; custom: string[]; ratings: Record<Category, { value: number; games: number }>; daily: Record<string, boolean>; time_control: string
   days: Record<string, Partial<Record<Kind, number>>>; trend: Record<string, Partial<Record<RatingKey, number>>>
@@ -68,7 +68,7 @@ const cores = typeof navigator === 'undefined' ? 4 : navigator.hardwareConcurren
 export const fresh = (): State => ({
   v: 1, savedAt: 0,
   settings: { theme: 'dark', board: 'himmel', pieces: 'rochade', bg: 'kohle', tones: 'holz', look: 2, notation: 'figurine', sound: true, coords: true, legal: true, animation: true, threads: Math.max(1, Math.min(6, Math.floor(cores / 2))), hash: 128, lines: 3, volume: 80, menu: true, lift: true, full: {}, goal: 20, guide: true, speak: false },
-  srs: {}, lines: {}, puzzles: { rating: 1000, solved: 0, failed: 0, streak: 0, best: 0, themes: {}, recent: [] },
+  srs: {}, lines: {}, puzzles: { rating: 1000, solved: 0, failed: 0, streak: 0, best: 0, themes: {}, recent: [], done: [] },
   mistakes: {}, lessons: {}, time: {}, games: [], live: null, custom: [], daily: {}, time_control: '5+0', days: {}, trend: {}, plan: null, runs: {}, endgames: {}, masters: {}, studies: [], repertoire: [], cards: {}, stages: {}, blind: {}, checks: {}, backup: 0,
   ratings: { bullet: { value: 800, games: 0 }, blitz: { value: 800, games: 0 }, schnell: { value: 800, games: 0 }, frei: { value: 800, games: 0 } },
 })
@@ -81,10 +81,17 @@ export function hydrate(raw: unknown): State | null {
   const old = (r.settings?.look ?? 0) < 2 ? { theme: f.settings.theme, board: f.settings.board, pieces: f.settings.pieces, look: 2 } : {}
   return {
     ...f, savedAt: Number(r.savedAt) || 0, settings: { ...f.settings, ...obj(r.settings, f.settings), ...old }, ratings: { ...f.ratings, ...obj(r.ratings, f.ratings) }, daily: obj(r.daily, {}), time_control: r.time_control ?? f.time_control, srs: obj(r.srs, {}), lines: obj(r.lines, {}),
-    puzzles: { ...f.puzzles, ...obj(r.puzzles, f.puzzles) }, mistakes: obj(r.mistakes, {}), lessons: obj(r.lessons, {}), time: obj(r.time, {}),
+    puzzles: { ...f.puzzles, ...obj(r.puzzles, f.puzzles), done: solvedBefore(r) }, mistakes: obj(r.mistakes, {}), lessons: obj(r.lessons, {}), time: obj(r.time, {}),
     games: Array.isArray(r.games) ? r.games.filter((g) => g && typeof g.id === 'string' && Array.isArray(g.moves)) : [], live: r.live && Array.isArray(r.live.moves) && r.live.clock && !(Array.isArray(r.games) && r.games.some((g) => g?.id === r.live!.id)) ? r.live : null, custom: Array.isArray(r.custom) ? r.custom : [],
     days: obj(r.days, {}), trend: obj(r.trend, {}), plan: r.plan && Array.isArray(r.plan.items) ? r.plan : null, runs: obj(r.runs, {}), endgames: obj(r.endgames, {}), masters: obj(r.masters, {}), studies: Array.isArray(r.studies) ? r.studies.filter((x) => typeof x?.pgn === 'string') : [], repertoire: Array.isArray(r.repertoire) ? r.repertoire : [], cards: obj(r.cards, {}), stages: obj(r.stages, {}), blind: obj(r.blind, {}), checks: obj(r.checks, {}), backup: Number(r.backup) || 0,
   }
+}
+
+/** Ältere Stände kennen nur die letzten Versuche. Wer eine Aufgabe verfehlt hat, besitzt dazu eine Karte: ohne Karte war sie auf Anhieb gelöst. */
+function solvedBefore(r: State): string[] {
+  const p = r.puzzles as Partial<State['puzzles']> | undefined
+  if (Array.isArray(p?.done)) return [...new Set(p.done.filter((x) => typeof x === 'string'))]
+  return Array.isArray(p?.recent) ? p.recent.filter((id) => typeof id === 'string' && (!r.srs?.['puzzle:' + id] || r.srs['puzzle:' + id].box > 0)) : []
 }
 
 let state = fresh(), version = 0, timer = 0, server = false
@@ -204,12 +211,15 @@ export const ratingAfter = (rating: number, puzzle: number, ok: boolean, played:
   const k = played < 30 ? 40 : 20
   return Math.round(Math.max(300, Math.min(3200, rating + k * ((ok ? 1 : 0) - 1 / (1 + 10 ** ((puzzle - rating) / 400))))))
 }
+/** Auch mit Umweg gelöst zählt. Die gezeigte Lösung zählt nicht. */
+export const markSolved = (id: string) => { if (!get().puzzles.done.includes(id)) update((s) => { s.puzzles.done.push(id) }) }
 export const recordPuzzle = (id: string, themes: string[], rating: number, ok: boolean, rated: boolean) => update((s) => {
   const p = s.puzzles
   if (rated) { p.rating = ratingAfter(p.rating, rating, ok, p.solved + p.failed); noteRating(s, 'taktik', p.rating) }
   count(s, 'aufgaben')
   if (ok) { p.solved++; p.streak++; p.best = Math.max(p.best, p.streak) } else { p.failed++; p.streak = 0 }
   for (const t of themes) { const x = (p.themes[t] ??= [0, 0]); x[ok ? 0 : 1]++ }
+  if (ok && !p.done.includes(id)) p.done.push(id)
   p.recent = [id, ...p.recent.filter((x) => x !== id)].slice(0, 600)
   const key = 'puzzle:' + id
   if (!ok || s.srs[key]) s.srs[key] = review(s.srs[key], ok)

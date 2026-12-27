@@ -10,9 +10,9 @@ function usePhone() {
 const leave = () => { if (document.fullscreenElement) void document.exitFullscreen().catch(() => {}) }
 /** Vollbild: nur Brett, Namen, Uhren und Knöpfe. Am PC füllt es zusätzlich den ganzen Bildschirm, das iPhone erlaubt das nur der installierten App. */
 export function useFull(area: FullArea, able = true) {
-  const phone = usePhone(), on = useStore().settings.full[area] ?? (phone && area !== 'ansehen'), full = able && on
+  const phone = usePhone(), on = useStore().settings.full[area] ?? phone, full = able && on
   useEffect(() => { if (!full) leave() }, [full])
   useEffect(() => leave, [])
-  const toggle = () => { update((s) => { s.settings.full = { ...s.settings.full, [area]: !on } }); if (!on && !phone) void document.documentElement.requestFullscreen?.().catch(() => {}) }
+  const toggle = () => { update((s) => { s.settings.full = { ...s.settings.full, [area]: !full } }); if (!full && !phone) void document.documentElement.requestFullscreen?.().catch(() => {}) }
   return [full, toggle] as const
 }

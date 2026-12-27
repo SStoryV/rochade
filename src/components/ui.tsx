@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ChevronLeft, ChevronRight, type LucideIcon } from 'lucide-react'
+import { Bar } from './common.tsx'
 
 /** Waagerechte Leiste: Wischen am Handy, Pfeile und Mausrad am PC. Pfeile erscheinen nur, wenn es dort weitergeht. */
 export function Shelf({ children, label, className = '', focus }: { children: ReactNode; label: string; className?: string; focus?: string }) {
@@ -51,3 +52,6 @@ export function Trend({ points, unit = '', label }: { points: Point[]; unit?: st
       <i style={{ left: `${(X(i) / W) * 100}%`, top: `${(Y(p.y) / H) * 100}%` }} /></div>
     <small><span>{points[0].x}</span><span>{Math.round(lo0).toLocaleString('de-DE')} bis {Math.round(hi0).toLocaleString('de-DE')}{unit}</span><span>{points.at(-1)!.x}</span></small></figure>
 }
+
+/** Wie weit bin ich: „1 von 800 Taktikaufgaben gelöst“ mit Streifen. */
+export const Count = ({ n, of, what, more }: { n: number; of: number; what: string; more?: string }) => <div className="sofar"><Bar value={of ? n / of : 0} /><p><b>{n.toLocaleString('de-DE')} von {of.toLocaleString('de-DE')}</b> {what}{more && <small> · {more}</small>}</p></div>

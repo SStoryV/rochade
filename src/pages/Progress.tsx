@@ -15,6 +15,8 @@ import { lineKey } from '../components/Trainer.tsx'
 import { CAT, CATS, Ic } from '../components/Tiles.tsx'
 import { awards, leagueOf, streakOf } from '../state/rank.ts'
 import { MASTERED_BOX } from '../state/srs.ts'
+import { standOf } from '../state/stand.ts'
+import { StandBar } from '../components/Stand.tsx'
 import { today, useStore, type Area, type RatingKey } from '../state/store.ts'
 import { fmtDuration, plural } from '../ui.ts'
 
@@ -35,7 +37,7 @@ function Calendar({ time }: { time: Record<string, Partial<Record<Area, number>>
 
 export default function Progress() {
   const [view, setView] = useState<'blick' | 'partien' | 'training'>('blick'), s = useStore(), p = s.puzzles, tried = p.solved + p.failed, all = courses()
-  const cs = all.map((c) => ({ c, tested: c.lines.filter((l) => s.lines[lineKey(l)]).length, m: c.lines.filter((l) => (s.srs[lineKey(l)]?.box ?? 0) >= MASTERED_BOX).length })), begun = cs.filter((x) => x.tested)
+  const cs = all.map((c) => ({ c, x: standOf(s, c) })), begun = cs.filter(({ x }) => x.tone !== 'neu')
   const mastered = Object.entries(s.srs).filter(([k, v]) => k.startsWith('line:') && v.box >= MASTERED_BOX).length, tests = Object.values(s.lines).reduce((a, x) => [a[0] + x.tests, a[1] + x.perfect], [0, 0])
   const days = [...Array(14)].map((_, i) => { const d = new Date(); d.setDate(d.getDate() - 13 + i); const k = today(d); return { k, d, v: Object.values(s.time[k] ?? {}).reduce((a, b) => a + (b ?? 0), 0) } }), max = Math.max(600, ...days.map((d) => d.v))
   const area = (Object.keys(AREAS) as Area[]).map((a) => ({ a, v: Object.values(s.time).reduce((x, d) => x + (d[a] ?? 0), 0) })), total = area.reduce((x, y) => x + y.v, 0)
@@ -68,10 +70,10 @@ export default function Progress() {
       <Section title="Zugbewertungen" className="vstats">{own.total ? <><div className="vgrid">{VERDICTS.map((v) => <div key={v}><VIcon v={v} size={30} quiet /><b>{own.n[v]}</b><span>{VERDICT[v].plural}</span></div>)}</div><p className="muted small">{plural(own.total, 'eigener Zug', 'eigene Züge')} aus {plural(own.games, 'bewerteten Partie', 'bewerteten Partien')}. Auf 100 Züge kommen {(own.n.patzer / own.total * 100).toFixed(1).replace('.', ',')} Patzer und {((own.n.brillant + own.n.grossartig) / own.total * 100).toFixed(1).replace('.', ',')} brillante oder großartige Züge.</p></> : <p className="muted">Nach deiner nächsten Auswertung zählt diese Übersicht jeden deiner Züge.</p>}</Section></>
       : <Empty icon={Swords} title="Noch keine Partien" text="Spiele eine Partie oder importiere deine bisherigen, dann entstehen hier Auswertungen."><a className="btn main" href="#/spielen">Partie spielen</a><a className="btn" href="#/partien">Partien importieren</a></Empty>)}
     {view === 'training' && <>
-      <div className="statgrid"><Stat label="Gelöste Aufgaben" value={p.solved} note={tried ? pct(p.solved / tried) + ' richtig' : undefined} href="taktik" /><Stat label="Varianten beherrscht" value={mastered} href="eroeffnungen" /><Stat label="Lektionen" value={`${fin} / ${LESSONS.length}`} href="lernen" /><Stat label="Endspiele" value={`${ENDGAMES.filter((e) => s.endgames[e.id]?.wins).length} / ${ENDGAMES.length}`} href="endspiele" /><Stat label="Meisterpartien" value={`${MASTERS.filter((g) => s.masters[g.id]?.runs).length} / ${MASTERS.length}`} href="meister" /></div>
+      <div className="statgrid"><Stat label="Gelöste Aufgaben" value={p.done.length} note={tried ? pct(p.solved / tried) + ' richtig' : undefined} href="taktik" /><Stat label="Varianten beherrscht" value={mastered} href="eroeffnungen" /><Stat label="Lektionen" value={`${fin} / ${LESSONS.length}`} href="lernen" /><Stat label="Endspiele" value={`${ENDGAMES.filter((e) => s.endgames[e.id]?.wins).length} / ${ENDGAMES.length}`} href="endspiele" /><Stat label="Meisterpartien" value={`${MASTERS.filter((g) => s.masters[g.id]?.runs).length} / ${MASTERS.length}`} href="meister" /></div>
       <div className="dash"><section><h2>Schwächste Motive</h2>{weak.length ? <div className="rows">{weak.slice(0, 6).map(({ t, r, n }) => <a key={t.id} href={`#/taktik/${t.id}/auto`}><span>{t.title}</span><Bar value={r} tone={r < 0.5 ? 'bad' : r < 0.7 ? 'warn' : ''} /><small>{pct(r)} von {n}</small></a>)}</div> : <p className="muted">Ab drei Versuchen pro Motiv siehst du hier, was dir schwerfällt.</p>}</section>
         <section><h2>Schwierige Varianten</h2>{hard.length ? <div className="rows">{hard.map(({ c, l, v }) => <a key={c.id + l.id} href={`#/eroeffnungen/kurs/${c.id}/${l.id}`}><span>{c.title}: {l.name}</span><small className="wide">{v.lapses}× vergessen</small></a>)}</div> : <p className="muted">Hier stehen Varianten, die du beim Prüfen vergessen hast.</p>}</section>
-        <section><h2>Eröffnungskurse</h2>{begun.length ? <div className="rows">{begun.sort((a, b) => b.m / b.c.lines.length - a.m / a.c.lines.length).map(({ c, m }) => <a key={c.id} href={`#/eroeffnungen/kurs/${c.id}`}><span>{c.title}</span><Bar value={m / c.lines.length} /><small>{m}/{c.lines.length}</small></a>)}</div> : <p className="muted">Übe oder prüfe eine Variante, dann erscheint sie hier.</p>}{tests[0] > 0 && <p className="muted small">{tests[1]} von {plural(tests[0], 'Prüfung', 'Prüfungen')} fehlerfrei.</p>}</section>
+        <section><h2>Eröffnungskurse</h2>{begun.length ? <div className="rows">{begun.sort((a, b) => b.x.value - a.x.value).map(({ c, x }) => <a key={c.id} href={`#/eroeffnungen/kurs/${c.id}`}><span>{c.title}</span><StandBar x={x} /></a>)}</div> : <p className="muted">Übe oder prüfe eine Variante, dann erscheint sie hier.</p>}{tests[0] > 0 && <p className="muted small">{tests[1]} von {plural(tests[0], 'Prüfung', 'Prüfungen')} fehlerfrei.</p>}</section>
         <section><h2>Bestwerte auf Zeit</h2><div className="rows">{RECORDS.map(([k, t, h]) => <a key={k} href={'#/' + h}><span>{t}</span><small className="wide">{s.runs[k]?.best ?? 'noch kein Lauf'}</small></a>)}</div></section></div></>}
   </>
 }

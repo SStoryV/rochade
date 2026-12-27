@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowRight, Eye, EyeOff, Lightbulb, Play, RotateCcw, Route, Star, Undo2 } from 'lucide-react'
 import { Board, type Arrow } from '../components/Board.tsx'
 import { Bar, Head, Seg } from '../components/common.tsx'
-import { Section, Stat } from '../components/ui.tsx'
+import { Count, Section, Stat } from '../components/ui.tsx'
 import { CHAPTERS, fenOf, guards, knightMoves, knightTask, shortest, SPEEDS, stage, STAGES, starsFor, type KnightTask, type Speed } from '../chess/springer.ts'
 import { count, noteRun, update, useStore } from '../state/store.ts'
 import { go, plural, sound, toTop, useKeys, useTraining, playClock } from '../ui.ts'
@@ -56,7 +56,7 @@ function Stage({ n }: { n: number }) {
   const hint = () => { setHelped(true); setTip(shortest(at, task.to, task.foes)![1]); setSay('') }, onward = () => go(n < STAGES ? `springer/stufe/${n + 1}` : 'springer')
   useKeys({ Enter: () => { if (done) onward() }, Backspace: undo, r: reset })
   const marks = show && !done ? [...guards(task.foes).keys()] : []
-  return <><Head title={`Stufe ${n}`} text={CHAPTERS[Math.floor((n - 1) / 10)].title} /><div className="play-grid">
+  return <><Head title={`Stufe ${n}`} text={CHAPTERS[Math.floor((n - 1) / 10)].title} /><Count n={Object.keys(s.stages).length} of={STAGES} what="Stufen geschafft" /><div className="play-grid">
     <div className={'board-col goal' + (show ? ' watched' : '')}><Board fen={fenOf(solved ? task.from : at, task.foes)} onTap={done || solved ? undefined : tap} hint={task.to} marks={marks} arrows={solved ? arrowsOf(best, 'best') : done ? [...arrowsOf(best, 'best'), ...(jumps > task.min ? arrowsOf(path, 'user') : [])] : [...(bad ? [bad] : []), ...(tip ? [{ from: at, to: tip, tone: 'hint' as const }] : [])]} />
       <div className="under"><span className="turn" role="status">{solved ? 'Kürzester Weg' : done ? 'Geschafft' : say || `Von ${at} nach ${task.to}`}</span><span className="muted small">{done || solved ? plural(jumps, 'Sprung', 'Sprünge') : `${jumps} von mindestens ${task.min} Sprüngen`}</span></div></div>
     <section className={'panel' + (done || solved ? '' : ' act-first')} aria-label="Stufe">
