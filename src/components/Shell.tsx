@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
-import { Flame, Search as SearchIcon } from 'lucide-react'
+import { Flame, RefreshCw, Search as SearchIcon } from 'lucide-react'
 import { useRoute } from '../ui.ts'
 import { asset } from '../web.ts'
 import { engine } from '../chess/engine.ts'
@@ -10,6 +10,7 @@ import { streakOf } from '../state/rank.ts'
 import { GROUPS, PLACES, placeOf, tabOf, TABS, type Place, focused } from '../nav.ts'
 import { AskHost } from './Ask.tsx'
 import { Search } from './Search.tsx'
+import { useOffline } from '../pwa.ts'
 import { Guard } from './Guard.tsx'
 
 const load = {
@@ -34,7 +35,7 @@ function useLook() {
 }
 
 export function Shell() {
-  const route = useRoute(), s = useStore(), key = (route[0] in pages ? route[0] : 'start') as keyof typeof pages, Page = pages[key], [find, setFind] = useState(false)
+  const off = useOffline(), route = useRoute(), s = useStore(), key = (route[0] in pages ? route[0] : 'start') as keyof typeof pages, Page = pages[key], [find, setFind] = useState(false)
   useLook()
   useEffect(() => { const t = setTimeout(() => void warm(), 1200); return () => clearTimeout(t) }, [])
   useEffect(() => {
@@ -53,7 +54,7 @@ export function Shell() {
       <div className="side-list">{list.filter((p) => p.group === 'haupt').map(link)}{GROUPS.map(([id, title]) => <div key={id} role="group" aria-label={title}><h2>{title}</h2>{list.filter((p) => p.group === id).map(link)}</div>)}</div>
       <a className="streaky" href="#/fortschritt" title={`${streak} Tage in Folge trainiert`}><Flame size={20} /><b>{streak}</b><span>{streak === 1 ? 'Tag in Folge' : 'Tage in Folge'}</span></a>
     </nav>
-    <main key={route.slice(0, 2).join('/')}>{saveStatus === 'error' && <div className="save-err" role="alert"><p>Dein Fortschritt lässt sich gerade nicht speichern, meist ist der Speicher des Geräts voll. Gelöscht wurde nichts. Speichere jetzt eine Sicherung und schaffe Platz, solange die App offen ist.</p><a className="btn" href="#/einstellungen">Zur Sicherung</a></div>}{rescued && <div className="save-err note" role="status"><p>{rescued === 'partien' ? 'Der letzte Stand war beschädigt. Deine Partien sind wiederhergestellt, der Trainingsstand fehlt. Lade dafür eine Sicherung.' : `Der letzte Stand war beschädigt. Geladen ist der vom ${new Date(rescued + 'T12:00').toLocaleDateString('de-DE', { day: 'numeric', month: 'long' })}, alle Partien sind da.`}</p><a className="btn" href="#/einstellungen">Sicherung laden</a><button className="btn quiet" onClick={clearRescued}>Verstanden</button></div>}<Guard key={key}><Suspense fallback={null}><Page route={route} /></Suspense></Guard></main>
+    <main key={route.slice(0, 2).join('/')}>{off === 'neu' && route.length < 2 && !(key === 'spielen' && running(s)) && key !== 'einstellungen' && <div className="banner" role="status"><RefreshCw size={20} /><p>Eine neue Fassung ist da. Dein Fortschritt bleibt erhalten.</p><button className="btn main" onClick={() => location.reload()}>Jetzt aktualisieren</button></div>}{saveStatus === 'error' && <div className="save-err" role="alert"><p>Dein Fortschritt lässt sich gerade nicht speichern, meist ist der Speicher des Geräts voll. Gelöscht wurde nichts. Speichere jetzt eine Sicherung und schaffe Platz, solange die App offen ist.</p><a className="btn" href="#/einstellungen">Zur Sicherung</a></div>}{rescued && <div className="save-err note" role="status"><p>{rescued === 'partien' ? 'Der letzte Stand war beschädigt. Deine Partien sind wiederhergestellt, der Trainingsstand fehlt. Lade dafür eine Sicherung.' : `Der letzte Stand war beschädigt. Geladen ist der vom ${new Date(rescued + 'T12:00').toLocaleDateString('de-DE', { day: 'numeric', month: 'long' })}, alle Partien sind da.`}</p><a className="btn" href="#/einstellungen">Sicherung laden</a><button className="btn quiet" onClick={clearRescued}>Verstanden</button></div>}<Guard key={key}><Suspense fallback={null}><Page route={route} /></Suspense></Guard></main>
     <nav className="tabs" aria-label="Bereiche">{TABS.map((t) => <a key={t.id} href={'#/' + t.id} className={tab === t.id ? 'on' : ''} aria-current={tab === t.id ? 'page' : undefined}><t.icon size={23} /><span>{t.title}</span>{t.id === 'start' && due > 0 && <b className="count" aria-label={`${due} fällig`}>{due > 99 ? '99+' : due}</b>}</a>)}</nav>
     {find && <Search onClose={() => setFind(false)} />}
     <AskHost />

@@ -211,6 +211,8 @@ export const ratingAfter = (rating: number, puzzle: number, ok: boolean, played:
   const k = played < 30 ? 40 : 20
   return Math.round(Math.max(300, Math.min(3200, rating + k * ((ok ? 1 : 0) - 1 / (1 + 10 ** ((puzzle - rating) / 400))))))
 }
+/** Eine Variante gilt als angefangen, egal in welcher Übungsart. */
+export const beginLine = (key: string) => { if (!get().lines[key]) update((s) => { s.lines[key] = { guided: 0, tests: 0, perfect: 0 } }) }
 /** Auch mit Umweg gelöst zählt. Die gezeigte Lösung zählt nicht. */
 export const markSolved = (id: string) => { if (!get().puzzles.done.includes(id)) update((s) => { s.puzzles.done.push(id) }) }
 export const recordPuzzle = (id: string, themes: string[], rating: number, ok: boolean, rated: boolean) => update((s) => {

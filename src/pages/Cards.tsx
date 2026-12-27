@@ -9,7 +9,7 @@ import { deal, deckOf, deckStats, type Depth, type OpeningCard } from '../chess/
 import { moveNo } from '../chess/san.ts'
 import { courses } from '../data.ts'
 import { helped, review } from '../state/srs.ts'
-import { count, get, noteRun, update, useStore } from '../state/store.ts'
+import { beginLine, count, get, noteRun, update, useStore } from '../state/store.ts'
 import { moveSound, plural, sound, toTop, useKeys, playClock } from '../ui.ts'
 
 type Mode = 'runde' | 'lang' | 'zeit'
@@ -54,7 +54,7 @@ function Round({ deck, mode, again, leave }: { deck: OpeningCard[]; mode: Mode; 
     if (a || over) return
     const mv = new Chess(c.fen).move(m), uci = mv.from + mv.to + (mv.promotion ?? ''), ok = c.answers.some((x) => x.uci === uci), rep = cards[i].again
     moveSound(mv.san); setTimeout(() => sound(ok ? 'good' : 'bad'), 140); setLog([...log, { card: c, san: mv.san, ok, tip: tip > 0, again: rep }])
-    if (!rep) update((x) => { x.cards[c.key] = ok && tip ? helped(x.cards[c.key]) : review(x.cards[c.key], ok); count(x, 'karten') })
+    beginLine(`line:${c.course.id}/${c.lineId}`); if (!rep) update((x) => { x.cards[c.key] = ok && tip ? helped(x.cards[c.key]) : review(x.cards[c.key], ok); count(x, 'karten') })
     if (!ok && !quick) setCards((x) => [...x, { card: c, again: true }])
   }
   useEffect(() => { if (!quick || over) return; const id = setInterval(() => { const l = Math.max(0, (end - playClock()) / 1000); setLeft(l); if (!l) setStop(true) }, 200); return () => clearInterval(id) }, [over])

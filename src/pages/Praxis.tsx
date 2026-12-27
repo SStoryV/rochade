@@ -11,7 +11,7 @@ import { engine } from '../chess/engine.ts'
 import { bookOf, OWN_MOVES, replyFor, stem, type Reply } from '../chess/praxis.ts'
 import { rateMove } from '../chess/rate.ts'
 import { replay } from '../chess/tree.ts'
-import { addMistake, count, update } from '../state/store.ts'
+import { addMistake, beginLine, count, update } from '../state/store.ts'
 import { useData, type Explorer } from '../data.ts'
 import { go, moveSound, plural, sound, useKeys } from '../ui.ts'
 
@@ -44,7 +44,9 @@ function Run({ c, ex, again }: { c: Course; ex: Explorer | null; again: () => vo
   useEffect(() => { if (over && log.length) { update((s) => count(s, 'varianten')); sound('end') } }, [over])
   useEffect(() => { if (card?.kind !== 'kurs') return; const t = setTimeout(() => setCard(null), 700); return () => clearTimeout(t) }, [card])
 
-  const settle = (t: Turn, uci: string) => { setLog((l) => [...l, t]); setCard(t); setMoves((m) => [...m, uci]); setTip(false); setBusy(false) }
+  /** Am weitesten passende Variante: Sie zählt damit als angefangen. */
+  const nearest = (now: string[]) => { const same = (l: string[]) => { let n = 0; while (n < now.length && l[n] === now[n]) n++; return n }; return c.lines.reduce((a, l) => (same(l.ucis) > same(a.ucis) ? l : a)) }
+  const settle = (t: Turn, uci: string) => { beginLine(`line:${c.id}/${nearest([...moves, uci]).id}`); setLog((l) => [...l, t]); setCard(t); setMoves((m) => [...m, uci]); setTip(false); setBusy(false) }
   const play = async (m: BoardMove) => {
     const mv = new Chess(fen).move(m), uci = mv.from + mv.to + (mv.promotion ?? ''), ply = moves.length
     if (known?.some((k) => k.san === mv.san)) { moveSound(mv.san); setTimeout(() => sound('good'), 160); return settle({ ply, san: mv.san, kind: 'kurs' }, uci) }

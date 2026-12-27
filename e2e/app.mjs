@@ -115,7 +115,7 @@ const tests = {
     }
     await p.waitForSelector('text=Noch einmal, 1 von 1'); const c = await card(); eq(c.key, missed, 'verpasste Karte kommt wieder'); await p.click2(c.answers[0].uci)
     await p.waitForSelector('text=9 von 10 richtig'); await p.waitForTimeout(800); const st = await stand(p); eq(st.runs.karten.best, 9, 'Bestwert'); eq(Object.keys(st.cards).length, 10, 'Plan'); eq(st.cards[missed].lapses, 1, 'Aussetzer gemerkt'); eq(Object.values(st.cards).filter((x) => x.box === 1).length, 8, 'aus dem Kopf')
-    await p.getByText('Nächste Runde').click(); await p.waitForSelector('text=Karte 1 von 10'); await p.getByRole('button', { name: 'Beenden' }).click(); await p.waitForSelector('text=Stand je Eröffnung'); ok((await p.locator('.stat', { hasText: 'Im Aufbau' }).innerText()).includes('10'), 'Stand'); return p
+    await p.getByText('Nächste Runde').click(); await p.waitForSelector('text=Karte 1 von 10'); await p.getByRole('button', { name: 'Beenden' }).click(); await p.waitForSelector('text=Stand je Eröffnung'); ok((await p.locator('.stat', { hasText: 'Im Aufbau' }).innerText()).includes('10'), 'Stand'); await p.open('eroeffnungen'); await p.locator('.ccard.rot[href$="/italian-game"]').waitFor(); return p
   },
   async kartenzeit() {
     // Zeitlauf: richtig und falsch gehen von selbst weiter, Abbruch zählt als Ergebnis.
@@ -456,7 +456,7 @@ const tests = {
       await p.until(async () => (await p.fen()) !== f, 'Zug angenommen', 20000); if (i === 1) await p.waitForSelector('text=Besser ist')
       const next = p.getByRole('button', { name: 'Weiter', exact: true }); await p.waitForTimeout(150); if (await next.count()) await next.click()
     }
-    await p.waitForSelector('text=Aus dem Kurs'); ok(await p.locator('.rows .two-c').count() >= 1, 'Fehler aufgelistet'); await p.getByRole('button', { name: 'Zum Kurs' }).click(); await p.getByText('Alles als Zugbaum').click(); await p.waitForSelector('.tree .var'); return p
+    await p.waitForSelector('text=Aus dem Kurs'); ok(await p.locator('.rows .two-c').count() >= 1, 'Fehler aufgelistet'); await p.getByRole('button', { name: 'Zum Kurs' }).click(); await p.getByText('Alles als Zugbaum').click(); await p.waitForSelector('.tree .var'); await p.waitForTimeout(700); eq(Object.keys((await stand(p)).lines).filter((x) => x.startsWith('line:italian-game/')).length > 0, true, 'Kurs gilt als angefangen'); return p
   },
   async endspiele() {
     // Zwei Türme gegen Stockfish bis zum Matt: Leiter mit einem kleinen eigenen Rechner.

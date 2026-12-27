@@ -4,8 +4,9 @@ Stand: 27. Dezember 2026. Rochade ist für den privaten Gebrauch gemacht: kein K
 
 ## Neu in dieser Fassung
 
+- **Aktualisierung am iPhone:** Die App sucht bei jeder Rückkehr und alle fünf Minuten nach einer neuen Fassung. Kurz nach dem Öffnen erscheint sie von selbst, sonst über einen Hinweis oben auf der Seite.
 - **Wie weit bin ich:** Taktik, Endspiele, Lektionen, Meisterpartien und Springerlauf zeigen beim Lösen, wie viel schon geschafft ist, zum Beispiel „1 von 15.185 Taktikaufgaben gelöst“. Jede Aufgabe zählt einmal, auch mit Umweg. Ein gezeigter Zug oder eine gezeigte Lösung zählt nicht. Neue Aufgaben kommen zuerst.
-- **Ampel für Eröffnungen:** Grau heißt neu, Rot angefangen, Gelb mittendrin, Grün mit Haken geschafft. Eine Variante ist geschafft, wenn sie einmal fehlerfrei und ohne Tipp gespielt wurde, beim Üben oder beim Prüfen. Rot reicht bis zum ersten Drittel, Grün gibt es erst mit allen Varianten. Früherer Fortschritt zählt mit.
+- **Ampel für Eröffnungen:** Grau heißt neu, Rot angefangen (auch über Karten und Praxistest), Gelb mittendrin, Grün mit Haken geschafft. Eine Variante ist geschafft, wenn sie einmal fehlerfrei und ohne Tipp gespielt wurde, beim Üben oder beim Prüfen. Rot reicht bis zum ersten Drittel, Grün gibt es erst mit allen Varianten. Früherer Fortschritt zählt mit.
 - **Freier Bildschirm in den Kursen:** Nach der Wahl einer Variante oder dem ersten Zug bleiben am Handy Brett, Trainingsart, Rook und Knöpfe. Der Pfeil oben links führt zur Übersicht.
 - **Vollbild beim Spielen und Üben:** Am Handy nur noch Brett, Namen, Uhren und Knöpfe, hochkant und quer. Der Knopf oben rechts schaltet zurück, die Wahl wird gespeichert. Am PC unter „Optionen“, beim Ansehen einer Eröffnung über den Knopf unter dem Brett.
 - **Neue Geräusche:** Holzschläge aus freien Klangbibliotheken statt berechneter Töne. Neun Fassungen für den Zug, sechs für das Schlagen, je drei für Rochade und Schach, dazu ein eigener Klang für Matt und ein leises Geräusch beim Aufnehmen einer Figur. Die Klänge Pop, Glas und Retro sind entfernt. Zur Wahl stehen drei Bretter: Turnierbrett, mit Filz, schweres Brett.

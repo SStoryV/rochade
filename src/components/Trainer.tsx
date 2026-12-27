@@ -14,7 +14,7 @@ import { VIcon } from './VerdictIcon.tsx'
 import { useData, type Eco } from '../data.ts'
 import { pvToSan } from '../chess/uci.ts'
 import { moveNo } from '../chess/san.ts'
-import { addMistake, get, grade, update, useStore } from '../state/store.ts'
+import { addMistake, beginLine, get, grade, update, useStore } from '../state/store.ts'
 import { MASTERED_BOX } from '../state/srs.ts'
 import { standOf } from '../state/stand.ts'
 import { Done, StandBar } from './Stand.tsx'
@@ -58,7 +58,7 @@ export function Trainer({ course, line: first, mode, mixed = false, open = 1, on
   const [began, setBegan] = useState(!view || open > 0), [won, setWon] = useState(false)
   useEffect(() => { if (open || !view) setBegan(true) }, [open, view])
   /** Der erste eigene Zug: Die Variante gilt als angefangen, und das Brett bekommt den ganzen Bildschirm. */
-  const begin = (l = line) => { setBegan(true); if (!get().lines[lineKey(l)]) update((st) => { st.lines[lineKey(l)] = { guided: 0, tests: 0, perfect: 0 } }) }
+  const begin = (l = line) => { setBegan(true); beginLine(lineKey(l)) }
   const jump = (p: number, l = line, on = false) => { setLine(l); setPly(p); setAnswer(on ? p : -1) }
   const forward = () => { if (ply >= total) return; begin(); moveSound(line.sans[ply]); jump(ply + 1, line, true) }
   useEffect(() => { if (view) { abort.current?.abort(); setNote(null) } }, [ply, line, view])
