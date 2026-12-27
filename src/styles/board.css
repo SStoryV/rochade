@@ -122,3 +122,21 @@ dialog:has(.mdlg) { width: min(880px, 96vw); max-width: none; } .mdlg { display:
 /* Am PC steht der Name des Gegners schon am Brett. Ohne Titelzeile passt die ganze Partie ins Fenster. */
 @media (min-width: 821px) { .ingame .head { position: absolute; width: 1px; height: 1px; min-height: 0; overflow: hidden; clip-path: inset(50%); } .ingame .head + .game { margin-top: 18px; } }
 .goal .board .hint { background: #f2a83bd9; box-shadow: inset 0 0 0 3px #fff9; animation: none; }
+
+/* Vollbild: nur Brett, Namen, Uhren und Knöpfe. --rest ist der Platz, den alles außer dem Brett braucht. */
+.app:has(.full) :is(.side, .tabs, .head, .strip) { visibility: hidden; }
+.full { --rest: 212px; position: fixed; inset: 0; z-index: 30; margin: 0 !important; display: flex; flex-direction: column; align-items: stretch; justify-content: normal; gap: 0; width: 100%; max-width: none; background: var(--bg); overflow: hidden auto; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+.play-grid.full > .board-col { position: static; align-self: stretch; flex: 1 0 auto; justify-content: center; margin: 0; gap: 8px; } .full .board { width: min(100%, calc(100dvh - var(--rest) - env(safe-area-inset-top) - env(safe-area-inset-bottom))); margin-inline: auto !important; }
+.full .board-col > *:not(.board) { width: min(calc(100% - 28px), calc(100dvh - var(--rest))); margin-inline: auto; } .full .talk { margin-bottom: 0; } .full .talk > .portrait, .full .talk > .mascot { width: 46px; height: 46px; } .full .bubble { min-height: 44px; padding-block: 6px; }
+.full > .panel { flex: none; border: 0; border-radius: 0; background: none; padding: 0; } .full > .panel > *:not(.gamebar, .stack) { display: none; } .full > .panel > .stack { padding: 10px 14px; }
+.full .gamebar { position: static; width: min(100%, 620px); margin-inline: auto; background: none; border: 0; padding: 4px 6px; }
+.shrink { position: absolute; z-index: 2; top: calc(6px + env(safe-area-inset-top)); right: calc(8px + env(safe-area-inset-right)); }
+.game.full:has(.bubble) { --rest: 276px; } .game.full:has(.entry) { --rest: 336px; } .game.full > .board-col { padding-block: 42px 4px; } .learn.full { --rest: 150px; } .learn.full:has(.need) { --rest: 330px; }
+.learn.full > .panel > .talk.need, .learn.full > .panel > .actions { display: flex; } .learn.full .actions .quiet { display: none; } .learn.full > .panel { gap: 10px; padding: 0 14px 12px; width: min(100%, 720px); margin-inline: auto; } .learn.full .actions .btn { flex: 1; justify-content: center; } .learn.full > .panel > .talk.need { max-height: 34dvh; overflow: auto; }
+@media (orientation: landscape) and (max-height: 500px) {
+  .play-grid.full { display: grid; grid-template-columns: minmax(0, 1fr) calc(100dvh - env(safe-area-inset-bottom)) minmax(0, 1fr) !important; grid-template-rows: 1fr 1fr; align-items: center; justify-content: stretch; overflow: hidden; } .play-grid.full > .board-col { display: contents; }
+  .full .board { grid-area: 1 / 2 / 3 / 3; width: auto; height: calc(100dvh - env(safe-area-inset-bottom)); } .full .board-col > *:not(.board) { width: auto; margin: 0 12px; }
+  .game.full .player { grid-area: 1 / 1; align-self: start; margin-top: 14px; flex-wrap: wrap; } .game.full .board ~ .player { grid-area: 2 / 1; align-self: end; margin: 0 12px 14px; } .full .board-col > .talk { grid-area: 1 / 1 / 3 / 2; align-self: center; flex-direction: column; } .full .entry { grid-area: 1 / 1 / 3 / 2; align-self: center; flex-wrap: wrap; }
+  .full > .panel { grid-area: 1 / 3 / 3 / 4; } .full .gamebar { grid-template-columns: 1fr 1fr; padding-top: 44px; } .full .gamebar button { font-size: 12px; } .learn.full .under { grid-area: 1 / 1 / 3 / 2; flex-direction: column; } .learn.full .under .nav { flex-wrap: wrap; justify-content: center; } .learn.full > .panel { max-height: 100dvh; overflow: auto; } .learn.full .actions { flex-direction: column; } .learn.full > .panel > .talk.need { max-height: none; flex-direction: column; }
+}
+@media (max-width: 480px) { .play-grid:has(.train) .under { gap: 4px; } .play-grid:has(.train) .under > .btn { padding-inline: 6px; } .play-grid:has(.train) .under .icon { width: 38px; } .under .nav { gap: 3px; } .under .nav button { width: 36px; } }

@@ -1,5 +1,6 @@
 // Bedientest im echten Browser gegen das laufende Startprogramm. Aufruf: node e2e/app.mjs [Name ...]
 import { createRequire } from 'node:module'
+import { AsyncLocalStorage } from 'node:async_hooks'
 import { Chess } from 'chess.js'
 import { readFileSync } from 'node:fs'
 import { epd, parseCourse } from '../src/chess/course.ts'
@@ -13,8 +14,10 @@ const course = (id) => parseCourse(readFileSync(new URL(`../content/courses/${id
 const fail = [], browser = await chromium.launch()
 const has = (n) => { try { readFileSync(new URL(`../dist/data/${n}.json`, import.meta.url)); return true } catch { return false } }
 
+// Jeder Test räumt seine Fenster weg, sonst geht bei langen Läufen der Arbeitsspeicher aus.
+const scope = new AsyncLocalStorage()
 async function page(isolated = true, viewport = { width: 1440, height: 900 }) {
-  const ctx = await browser.newContext({ viewport }), p = await ctx.newPage()
+  const ctx = await browser.newContext({ viewport }), p = await ctx.newPage(); scope.getStore()?.push(ctx)
   p.errors = []; p.on('pageerror', (e) => p.errors.push(e.message)); p.on('dialog', (d) => d.accept())
   if (isolated) await p.route('**/api/state', (r) => r.abort())
   p.open = async (r) => { await p.goto(BASE + '/#/' + r); await p.waitForSelector('main'); await p.waitForSelector('#splash', { state: 'detached' }) }
@@ -541,10 +544,29 @@ const tests = {
       // Alle vier Knöpfe direkt aus dem Fenster.
       const x = await page(); await x.setViewportSize({ width: w, height: h }); await seed(x, {}); await x.open('spielen'); const resign = async () => { await x.getByRole('button', { name: 'Aufgeben' }).click(); await x.getByRole('button', { name: 'Partie aufgeben' }).click(); await btn(x, 'Nochmal spielen').waitFor() }
       await resign(); for (const n of ['Partie analysieren', 'Nochmal spielen', 'Partie ansehen', 'Zurück zum Hauptmenü']) { await btn(x, n).scrollIntoViewIfNeeded(); await inside(x, btn(x, n)) }
-      await btn(x, 'Nochmal spielen').click(); await x.waitForTimeout(500); ok(!await x.locator('dialog, .result').count(), 'altes Ergebnis nach Neustart'); let l = (await stand(x)).live; ok(l && l.id !== 'aus', 'keine neue Partie'); eq(l.color, 'b', 'Farbe gewechselt'); await x.until(async () => (await stand(x)).live.moves.length === 1, 'Lotte zieht in der neuen Partie', 25000)
+      await btn(x, 'Nochmal spielen').click(); await x.until(async () => ((await stand(x)).live?.id ?? 'aus') !== 'aus', 'keine neue Partie'); ok(!await x.locator('dialog, .result').count(), 'altes Ergebnis nach Neustart'); const l = (await stand(x)).live; eq(l.color, 'b', 'Farbe gewechselt'); await x.until(async () => (await stand(x)).live.moves.length === 1, 'Lotte zieht in der neuen Partie', 25000)
       const c = new Chess(await x.fen()).moves({ verbose: true })[0]; await x.click2(c.from + c.to); await x.waitForTimeout(300); await resign(); await btn(x, 'Partie analysieren').click(); await x.waitForSelector('.acc', { timeout: 40000 }); eq((await stand(x)).games.length, 2, 'beide Partien im Archiv')
       await x.open('partien'); await x.getByText('Lotte').first().waitFor(); if (x.errors.length) throw new Error(x.errors[0]); await x.close()
     })); return p
+  },
+  async vollbild() {
+    // Beim Spielen und Üben am Handy nur Brett und Knöpfe. Hinaus geht es immer, die Wahl bleibt gespeichert, am PC auf Knopfdruck.
+    const seed = (p, l) => p.addInitScript((x) => { if (location.protocol !== 'about:' && !localStorage.rochade) localStorage.rochade = JSON.stringify({ v: 1, savedAt: Date.now(), games: [], live: x }) }, { id: 'v', moves: ['e2e4', 'e7e5'], color: 'w', level: 'l2', base: 300, inc: 0, clock: { w: 200, b: 200 }, mode: 'bot', ...l })
+    const fits = async (p, what) => { const v = p.viewportSize(), o = await p.evaluate(() => { const r = (e) => { const b = e.getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom] }, f = document.querySelector('.full'), seen = (e) => { const b = e.getBoundingClientRect(); return b.width > 0 && getComputedStyle(e).visibility !== 'hidden' }; return { full: r(f), board: r(f.querySelector('.board')), rest: [...f.querySelectorAll('.player, button:not(.board *)')].filter(seen).map((e) => [e.innerText || e.ariaLabel, r(e)]), tabs: [...document.querySelectorAll('.tabs, .side, .head')].filter(seen).length } })
+      eq(o.full.map(Math.round).join(), [0, 0, v.width, v.height].join(), what + ': nicht bildschirmfüllend'); eq(o.tabs, 0, what + ': Menü sichtbar'); for (const [n, [l, t, r, b]] of [['Brett', o.board], ...o.rest]) { ok(l >= -1 && t >= -1 && r <= v.width + 1 && b <= v.height + 1, `${what}: ${n} ragt hinaus`); if (n !== 'Brett') ok(r <= o.board[0] + 1 || l >= o.board[2] - 1 || b <= o.board[1] + 1 || t >= o.board[3] - 1, `${what}: ${n} liegt auf dem Brett`) } return o.board[2] - o.board[0] }
+    for (const [w, h] of [[390, 844], [375, 667], [320, 568], [844, 390], [667, 375]]) {
+      const p = await page(true, { width: w, height: h }); await seed(p, {}); await p.open('spielen'); await p.locator('.game.full').waitFor(); const size = await fits(p, `Partie ${w}x${h}`); ok(size >= Math.min(w, h) - (h < 600 && w < h ? 20 : 2), `${w}x${h}: Brett nur ${size}`)
+      await p.click2('g1f3'); await p.until(async () => (await p.fen()).split(' ')[1] === 'w', 'Gegenzug', 25000)
+      if (w === 390) {
+        await p.getByRole('button', { name: 'Optionen' }).click(); await p.getByRole('button', { name: 'Remis anbieten' }).click(); await p.locator('.full .bubble', { hasText: 'Remis' }).waitFor(); await fits(p, 'mit Antwort'); await p.locator('.full .bubble').waitFor({ state: 'detached', timeout: 7000 })
+        await p.getByRole('button', { name: 'Vollbild verlassen' }).click(); await p.locator('.game:not(.full)').waitFor(); await p.locator('.bubble').waitFor(); await p.waitForTimeout(800); await p.goto('about:blank'); await p.open('spielen'); await p.locator('.board').waitFor(); ok(!await p.locator('.full').count(), 'Wahl nicht gespeichert'); await p.getByRole('button', { name: 'Vollbild', exact: true }).first().click(); await p.locator('.game.full').waitFor()
+      }
+      await p.getByRole('button', { name: 'Aufgeben' }).click(); await p.getByRole('button', { name: 'Partie aufgeben' }).click(); await p.locator('dialog').getByRole('button', { name: 'Zurück zum Hauptmenü' }).click(); await p.waitForFunction(() => location.hash === '#/start'); ok(!await p.locator('.full').count(), 'Vollbild nach dem Ende')
+      await p.open('eroeffnungen/kurs/italian-game'); await p.getByRole('radio', { name: 'Üben' }).click(); await p.locator('.learn.full').waitFor(); await p.waitForSelector('.board.live'); await fits(p, `Üben ${w}x${h}`); await p.click2('a2a3'); await p.locator('.full .talk.need').waitFor(); await p.getByRole('button', { name: 'Vollbild verlassen' }).click(); await p.locator('.head .back').click(); if (p.errors.length) throw new Error(p.errors[0]); await p.close()
+    }
+    // Blindschach: Eingabezeile und Ansage bleiben.
+    const b = await page(true, { width: 390, height: 844 }); await seed(b, { blind: 3 }); await b.open('spielen'); await b.locator('.game.full .entry').waitFor(); await b.locator('.full .bubble').waitFor(); await fits(b, 'Blindschach')
+    const p = await page(); await seed(p, {}); await p.open('spielen'); await p.locator('.board').waitFor(); ok(!await p.locator('.full').count(), 'am PC ungefragt'); await p.getByRole('button', { name: 'Optionen' }).click(); await p.locator('dialog').getByRole('button', { name: 'Vollbild' }).click(); await p.locator('.full').waitFor(); await p.waitForTimeout(400); await fits(p, 'PC'); await p.getByRole('button', { name: 'Vollbild verlassen' }).click(); ok(!await p.locator('.full').count(), 'PC: bleibt'); return p
   },
   async figuren() {
     // Waagerechte Auswahl: Pfeile blättern bis zum Ende, jede Auswahl wirkt sofort auf dem Brett.
@@ -557,5 +579,5 @@ const tests = {
   async tempo() { const p = await page(); const t = Date.now(); await p.open('start'); await p.waitForSelector('.shelf .tile'); const first = Date.now() - t; await p.open('analyse'); await p.waitForSelector('.pv'); const m = await p.evaluate(async () => { const m = await performance.measureUserAgentSpecificMemory?.().catch(() => null); return m ? m.bytes / 1048576 : null }); console.log(`  Start ${first} ms, Speicher ${m?.toFixed(0) ?? '?'} MB`); ok(first < 3000, 'Start zu langsam'); return p },
 }
 const run = Object.entries(tests).filter(([n]) => !only.length || only.includes(n)), queue = [...run]
-await Promise.all([0, 1, 2].map(async () => { for (let t; (t = queue.shift());) { const s = Date.now(); try { const p = await Promise.race([t[1](), new Promise((_, r) => setTimeout(() => r(new Error('mehr als 80 s')), 80000))]); if (p.errors.length) throw new Error('Skriptfehler: ' + p.errors[0]); console.log('ok    ', t[0], Date.now() - s, 'ms') } catch (e) { fail.push(t[0]); console.log('FEHLER', t[0], e.message.split('\n').slice(0, 3).join(' | ')) } } }))
+await Promise.all([0, 1, 2].map(async () => { for (let t; (t = queue.shift());) { const s = Date.now(), open = []; try { const p = await Promise.race([scope.run(open, t[1]), new Promise((_, r) => setTimeout(() => r(new Error('mehr als 80 s')), 80000))]); if (p.errors.length) throw new Error('Skriptfehler: ' + p.errors[0]); console.log('ok    ', t[0], Date.now() - s, 'ms') } catch (e) { fail.push(t[0]); console.log('FEHLER', t[0], e.message.split('\n').slice(0, 3).join(' | ')) } await Promise.all(open.map((c) => c.close().catch(() => {}))) } }))
 await browser.close(); process.exit(fail.length ? 1 : 0)

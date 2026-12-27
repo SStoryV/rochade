@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ChevronDown, Eye, EyeOff, Flag, FlipVertical2, GraduationCap, Handshake, House, Lightbulb, Menu, Paintbrush, RotateCcw, Speech, Undo2, Volume2 } from 'lucide-react'
+import { ChevronDown, Eye, EyeOff, Flag, FlipVertical2, GraduationCap, Handshake, House, Lightbulb, Maximize2, Menu, Minimize2, Paintbrush, RotateCcw, Speech, Undo2, Volume2 } from 'lucide-react'
 import { Chess, validateFen } from 'chess.js'
 import { Mini } from '../components/Mini.tsx'
 import { Board, type Arrow, type BoardMove } from '../components/Board.tsx'
@@ -18,6 +18,7 @@ import { categoryOf, eloAfter } from '../state/rank.ts'
 import { count, get, noteRating, update, updateNow, blindOf, useStore, type Blind, type LiveGame, type Mode } from '../state/store.ts'
 import { courses, germanOf, openingAt, useData, type Eco } from '../data.ts'
 import { GameList, REASON } from '../components/GameList.tsx'
+import { useFull } from '../fullscreen.ts'
 import { go, moveSound, plural, sound, useTraining } from '../ui.ts'
 import type { MoveReview } from '../chess/review.ts'
 import { isError, type Verdict } from '../chess/classify.ts'
@@ -36,7 +37,7 @@ const clock = (s: number) => { const t = Math.max(0, s); return t < 20 ? t.toFix
 /** moves: vorgegebene Eröffnungszüge. Solche Partien zählen nicht für die Wertung. */
 export function startGame(o: { level: string; color: 'w' | 'b' | 'r'; time: string; mode?: Mode; moves?: string[]; fen?: string; blind?: Blind | 0 }) {
   const t = timeOf(o.time), color = o.color === 'r' ? (Math.random() < 0.5 ? 'w' : 'b') : o.color
-  update((s) => { s.live = { id: String(Date.now()), moves: o.moves ?? [], color, level: o.level, base: t.base, inc: t.inc, clock: { w: t.base, b: t.base }, mode: o.mode ?? 'bot', ...(o.fen ? { fen: o.fen } : {}), ...(o.blind ? { blind: o.blind } : {}), ...(o.moves?.length || o.fen ? { helped: true } : {}) } }); sound('start'); go('spielen')
+  updateNow((s) => { s.live = { id: String(Date.now()), moves: o.moves ?? [], color, level: o.level, base: t.base, inc: t.inc, clock: { w: t.base, b: t.base }, mode: o.mode ?? 'bot', ...(o.fen ? { fen: o.fen } : {}), ...(o.blind ? { blind: o.blind } : {}), ...(o.moves?.length || o.fen ? { helped: true } : {}) } }); sound('start'); go('spielen')
 }
 
 export default function Play({ route }: { route: string[] }) {
@@ -146,12 +147,15 @@ function Game({ live }: { live: LiveGame }) {
   // „Spielen“ in der Leiste führt auf dieselbe Adresse. Nach dem Ende soll dort trotzdem die Auswahl erscheinen.
   useEffect(() => { if (!over) return; const f = (e: MouseEvent) => { if ((e.target as Element).closest?.('a[href="#/spielen"]')) update((s) => { s.live = null }) }; document.addEventListener('click', f); return () => document.removeEventListener('click', f) }, [over])
   const undo = () => { think.current?.abort(); const n = moves.slice(0, two || turn !== me ? -1 : -2); if (!two && !n.length && me === 'b' && moves.length < 2) return; cur.current.moves = n; since.current = Date.now(); asked.current = Math.min(asked.current, n.length); setErr(''); setTip(null); setMood('froh'); help(); setMoves(n); setAt(n.length); save(n); setRated((x) => Object.fromEntries(Object.entries(x).filter(([k]) => +k < n.length))) }
+  // Im Vollbild ist die Sprechblase weg. Eine Antwort auf eine Frage erscheint dort trotzdem kurz.
+  const [reply, setReply] = useState(''), answer = (t: string) => { setSay(t); setReply(t) }
+  useEffect(() => { if (!reply) return; const t = setTimeout(() => setReply(''), 4000); return () => clearTimeout(t) }, [reply])
   const draw = async () => {
     setMenu(false); if (two) { if (await ask('Seid ihr euch über das Remis einig?', 'Remis')) finish('1/2-1/2', 'einigung'); return }
-    if (moves.length < 20) return setSay('Remis? Lass uns erst noch etwas spielen.')
-    setSay('Remis? Ich denke darüber nach …'); const v = (await engine.search(c.fen(), { movetime: 500 }).catch(() => null))?.lines[0]
-    if (cur.current.over) return; if (cur.current.moves !== moves) return setSay('Du hast schon gezogen, damit ist das Angebot vom Tisch.')
-    if (v && v.mate === undefined && (v.cp ?? 0) * (me === 'w' ? 1 : -1) > -25) finish('1/2-1/2', 'einigung'); else setSay('Nein danke, ich spiele weiter.')
+    if (moves.length < 20) return answer('Remis? Lass uns erst noch etwas spielen.')
+    answer('Remis? Ich denke darüber nach …'); const v = (await engine.search(c.fen(), { movetime: 500 }).catch(() => null))?.lines[0]
+    if (cur.current.over) return; if (cur.current.moves !== moves) return answer('Du hast schon gezogen, damit ist das Angebot vom Tisch.')
+    if (v && v.mate === undefined && (v.cp ?? 0) * (me === 'w' ? 1 : -1) > -25) finish('1/2-1/2', 'einigung'); else answer('Nein danke, ich spiele weiter.')
   }
   const hint = async () => { help(); const f = c.fen(), a = await engine.search(f, { movetime: 600 }).catch(() => null); if (a?.best) setTip(f + '|' + a.best) }
   const resign = async () => { if (!moves.length) { update((s) => { s.live = null }); return } if (await ask('Partie wirklich aufgeben?', 'Partie aufgeben')) { const w = two ? turn : me; finish(w === 'w' ? '0-1' : '1-0', 'aufgabe') } }
@@ -163,13 +167,15 @@ function Game({ live }: { live: LiveGame }) {
   const player = (k: 'w' | 'b') => <div className="player"><i className={'dotc ' + k} /><b>{who(k)}</b>{!two && k !== me && <small>{lv.elo}</small>}{!two && k !== me && !over && turn === foe && <span className="dots" aria-label="denkt nach"><i /><i /><i /></span>}{live.base > 0 && <time className={(left(k) < 20 ? 'low ' : '') + (turn === k && !over ? 'run' : '')}>{clock(left(k))}</time>}</div>
   const won = over && over.result === (me === 'w' ? '1-0' : '0-1'), best = tip?.startsWith(c.fen() + '|') ? tip.split('|')[1] : null, arrows: Arrow[] = best && at === moves.length ? [{ from: best.slice(0, 2), to: best.slice(2, 4), tone: 'hint' }] : [], canMove = !over && at === moves.length
   const rev = over ? reviewOf(all.games.find((g) => g.id === live.id)) : null, seen = rev ? rev.moves[at - 1] : rated[at - 1], marks: Record<number, Verdict> = rev ? Object.fromEntries(rev.moves.map((m) => [m.ply, m.verdict])) : Object.fromEntries(Object.entries(rated).map(([k, m]) => [k, m.verdict]))
+  const [full, toggleFull] = useFull('spiel', !over)
   const quit = (to: string) => { update((s) => { s.live = null }); go(to) }
   const replayGame = () => { if (two) quit('spielen'); else startGame({ level: live.level, color: foe, time: live.base ? `${live.base / 60}+${live.inc}` : 'frei', mode, fen: live.fen, blind: level }) }
   const facts = over && { tone: over.result === '1/2-1/2' ? '' : two || won ? 'good' : 'bad', reason: REASON[over.reason], delta: over.delta, title: two ? (over.result === '1/2-1/2' ? 'Remis' : over.result === '1-0' ? 'Weiß gewinnt' : 'Schwarz gewinnt') : over.result === '1/2-1/2' ? 'Remis' : won ? 'Du hast gewonnen' : 'Du hast verloren' }
   const exits = (view: boolean) => <div className="exits">{moves.length > 0 && <button className="btn main cta" onClick={() => quit(`review/${live.id}`)}><GraduationCap size={18} />Partie analysieren</button>}<button className="btn big" onClick={replayGame}><RotateCcw size={18} />{two ? 'Neue Partie' : 'Nochmal spielen'}</button>{view && <button className="btn big" onClick={() => setCard(false)}><Eye size={18} />Partie ansehen</button>}<button className="btn big" onClick={() => quit('start')}><House size={18} />Zurück zum Hauptmenü</button></div>
-  return <><Head title={two ? 'Zu zweit' : coach ? 'Mit Trainer' : bot.name} /><div className="play-grid game">
+  return <><Head title={two ? 'Zu zweit' : coach ? 'Mit Trainer' : bot.name}>{!over && <button className="icon" aria-label="Vollbild" title="Vollbild" onClick={toggleFull}><Maximize2 size={19} /></button>}</Head><div className={'play-grid game' + (full ? ' full' : '')}>
+    {full && <button className="icon shrink" aria-label="Vollbild verlassen" title="Vollbild verlassen" onClick={toggleFull}><Minimize2 size={19} /></button>}
     <div className="board-col">
-      {!two && <Bubble who={coach ? <Mascot size={78} mood={mood} /> : <Portrait look={bot.look} size={76} />}>{level > 0 && !over && sans.length > 0 && <b>{moveNo(sans.length - 1)} <San san={sans.at(-1)!} /></b>}<Txt>{say}</Txt></Bubble>}
+      {!two && (!full || coach || level > 0 || reply) && <Bubble who={coach ? <Mascot size={78} mood={mood} /> : <Portrait look={bot.look} size={76} />}>{level > 0 && !over && sans.length > 0 && <b>{moveNo(sans.length - 1)} <San san={sans.at(-1)!} /></b>}<Txt>{say}</Txt></Bubble>}
       {player(flip ? 'w' : 'b')}
       <Board fen={shown.fen()} flip={flip} movable={canMove ? (two ? turn : me) : null} onMove={(m: BoardMove) => push(m.from + m.to + (m.promotion ?? ''))} last={at ? moves[at - 1] : undefined} arrows={arrows} badge={seen ? badgeOf(seen) : undefined} blind={blind} seen={me} onMiss={blind ? (a, b) => { sound('bad'); setMiss(b ? `Von ${a} nach ${b} geht es nicht.` : `Auf ${a} steht keine deiner Figuren.`) } : undefined} />
       {level > 0 && !over && <Entry ready={canMove && turn === me} miss={miss} peeks={peeks} peek={peek} onLook={look} onMove={typed} />}
@@ -188,7 +194,7 @@ function Game({ live }: { live: LiveGame }) {
     </section>
     {over && card && <Dialog title="Partie beendet" calm onClose={() => setCard(false)}><div className="stack ending">{!two && <Portrait look={bot.look} size={72} />}<Outcome {...facts!} /><p className="muted">{two ? '' : `Gegen ${bot.name}, `}{plural(Math.ceil(moves.length / 2), 'Zug', 'Züge')}{name ? `, ${germanOf(name.name) ?? name.name}` : ''}. {moves.length ? 'Die Partie liegt im Archiv.' : ''}</p>{exits(true)}</div></Dialog>}
     {win !== null && rev && <MoveDialog review={rev} fens={fens} ply={win} flip={flip} onPly={(p) => { setWin(p); setAt(p + 1) }} onClose={() => setWin(null)} onBoard={() => quit(`review/${live.id}/zuege/${win}`)} />}
-    {menu && <Dialog title="Optionen" onClose={() => setMenu(false)}><div className="menu"><button onClick={() => { setFlip(!flip); setMenu(false) }}><FlipVertical2 size={24} /><span>Brett drehen</span></button><button disabled={!two && turn !== me} onClick={draw}><Handshake size={24} /><span>Remis anbieten</span></button><button onClick={() => update((s) => { s.settings.sound = !s.settings.sound })}><Volume2 size={24} /><span>{st.sound ? 'Ton ausschalten' : 'Ton einschalten'}</span></button>{!two && <button onClick={() => { if (!st.speak) unlockSpeech(); update((s) => { s.settings.speak = !s.settings.speak }) }}><Speech size={24} /><span>{st.speak ? 'Züge nicht mehr vorlesen' : 'Züge des Gegners vorlesen'}</span></button>}{!over && !two && <button onClick={() => { update((s) => { if (s.live) s.live.blind = level ? 0 : 3 }); setMenu(false) }}>{level ? <Eye size={24} /> : <EyeOff size={24} />}<span>{level ? 'Figuren zeigen' : 'Figuren verbergen'}</span></button>}<a href="#/design"><Paintbrush size={24} /><span>Design und Töne</span></a>{!over && <a href="#/start"><House size={24} /><span>Zum Hauptmenü, später weiterspielen</span></a>}</div>{mode === 'bot' && <p className="muted small">Hinweise und zurückgenommene Züge nehmen die Partie aus der Wertung.</p>}</Dialog>}
+    {menu && <Dialog title="Optionen" onClose={() => setMenu(false)}><div className="menu"><button onClick={() => { setFlip(!flip); setMenu(false) }}><FlipVertical2 size={24} /><span>Brett drehen</span></button><button disabled={!two && turn !== me} onClick={draw}><Handshake size={24} /><span>Remis anbieten</span></button>{!over && <button onClick={() => { toggleFull(); setMenu(false) }}>{full ? <Minimize2 size={24} /> : <Maximize2 size={24} />}<span>{full ? 'Vollbild verlassen' : 'Vollbild'}</span></button>}<button onClick={() => update((s) => { s.settings.sound = !s.settings.sound })}><Volume2 size={24} /><span>{st.sound ? 'Ton ausschalten' : 'Ton einschalten'}</span></button>{!two && <button onClick={() => { if (!st.speak) unlockSpeech(); update((s) => { s.settings.speak = !s.settings.speak }) }}><Speech size={24} /><span>{st.speak ? 'Züge nicht mehr vorlesen' : 'Züge des Gegners vorlesen'}</span></button>}{!over && !two && <button onClick={() => { update((s) => { if (s.live) s.live.blind = level ? 0 : 3 }); setMenu(false) }}>{level ? <Eye size={24} /> : <EyeOff size={24} />}<span>{level ? 'Figuren zeigen' : 'Figuren verbergen'}</span></button>}<a href="#/design"><Paintbrush size={24} /><span>Design und Töne</span></a>{!over && <a href="#/start"><House size={24} /><span>Zum Hauptmenü, später weiterspielen</span></a>}</div>{mode === 'bot' && <p className="muted small">Hinweise und zurückgenommene Züge nehmen die Partie aus der Wertung.</p>}</Dialog>}
   </div></>
 }
 

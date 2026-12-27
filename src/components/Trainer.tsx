@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Chess } from 'chess.js'
-import { Check, Compass, FlipVertical2, MoveUpRight, Lightbulb, Pause, Play, RotateCcw, Shuffle, TriangleAlert } from 'lucide-react'
+import { Check, Compass, FlipVertical2, MoveUpRight, Lightbulb, Maximize2, Minimize2, Pause, Play, RotateCcw, Shuffle, TriangleAlert } from 'lucide-react'
 import { Mascot } from './Art.tsx'
 import { Board, type Arrow, type BoardMove } from './Board.tsx'
 import { MoveList, Nav, San, Seg, Txt } from './common.tsx'
@@ -16,6 +16,7 @@ import { pvToSan } from '../chess/uci.ts'
 import { moveNo } from '../chess/san.ts'
 import { addMistake, get, grade, update, useStore } from '../state/store.ts'
 import { MASTERED_BOX } from '../state/srs.ts'
+import { useFull } from '../fullscreen.ts'
 import { go, moveSound, plural, sound } from '../ui.ts'
 
 export type Mode = 'ansehen' | 'ueben' | 'pruefen'
@@ -119,9 +120,10 @@ export function Trainer({ course, line: first, mode, mixed = false, onMode, onLi
   useEffect(() => { if (!roll) return; if (!view || ply >= total) return setRoll(false); const t = setTimeout(() => { moveSound(line.sans[ply]); setPly(ply + 1) }, ply ? Math.min(9000, 1500 + 42 * (said.at(-1)?.text.length ?? 0)) : 500); return () => clearTimeout(t) }, [roll, ply, view, line])
   const from = Math.max(0, ply - 4), right = note && nextUci ? line.sans.slice(from, ply + 1) : null
   const arrows: Arrow[] = !view && mine && (hint > 1 || right) && nextUci ? [{ from: nextUci.slice(0, 2), to: nextUci.slice(2, 4), tone: 'hint' }] : view && myTurn && s.settings.guide ? ways.map((w) => ({ from: w.uci.slice(0, 2), to: w.uci.slice(2, 4), tone: w.uci === nextUci ? 'best' as const : 'user' as const })) : []
+  const [full, toggleFull] = useFull(view ? 'ansehen' : 'ueben')
   const card = s.srs[lineKey(line)], ok = misses.length === 0 && !helped
 
-  return <div className="play-grid">
+  return <div className={'play-grid' + (full ? ' full learn' : '')}>
     <div className="board-col">
       <Board fen={line.fens[ply]} flip={flip} last={ply ? line.ucis[ply - 1] : undefined} movable={mine || (view && myTurn) ? side : null}
         onMove={play}
@@ -131,12 +133,13 @@ export function Trainer({ course, line: first, mode, mixed = false, onMode, onLi
         {view ? <Nav onFirst={() => jump(0, line, true)} onPrev={() => { setRoll(false); jump(heroBefore(side, ply)) }} onNext={forward} onLast={() => { setRoll(false); jump(total) }}><button aria-label={roll ? 'Anhalten' : 'Abspielen'} title={roll ? 'Anhalten' : 'Variante abspielen'} aria-pressed={roll} onClick={() => { if (!roll && ply >= total) jump(0); setAnswer(ply); setRoll(!roll) }}>{roll ? <Pause size={17} /> : <Play size={17} />}</button></Nav>
           : <button className="btn quiet" onClick={() => reset()}><RotateCcw size={16} />Neu starten</button>}
         <button className="icon" aria-label="Brett drehen" title="Brett drehen" onClick={() => setFlip(!flip)}><FlipVertical2 size={18} /></button>
+        <button className="icon" aria-label={full ? 'Vollbild verlassen' : 'Vollbild'} title={full ? 'Vollbild verlassen' : 'Vollbild'} onClick={toggleFull}>{full ? <Minimize2 size={18} /> : <Maximize2 size={18} />}</button>
       </div>
     </div>
     <section className="panel train" aria-label="Training">
       {onMode && <Seg label="Trainingsart" value={mode} onChange={onMode} items={[{ id: 'ansehen', title: 'Ansehen' }, { id: 'ueben', title: 'Üben' }, { id: 'pruefen', title: 'Prüfen' }]} />}
       <div className="line-title"><h2>{mixed && !done ? 'Gemischte Varianten' : line.name}</h2>{line.kind === 'falle' && (!mixed || done) && <span className="tag warn">Falle</span>}{card && card.box >= MASTERED_BOX && <span className="tag good">Beherrscht</span>}</div>
-      <div className="talk"><Mascot size={78} mood={done ? (ok ? 'froh' : 'denkt') : note ? 'oh' : 'froh'} /><div className="coach bubble" aria-live="polite">
+      <div className={'talk' + (done || note ? ' need' : '')}><Mascot size={78} mood={done ? (ok ? 'froh' : 'denkt') : note ? 'oh' : 'froh'} /><div className="coach bubble" aria-live="polite">
         {done ? <>
           <p className="lead">{ok ? <><Check size={20} className="c-good" />Fehlerfrei gespielt.</> : <><TriangleAlert size={20} className="c-warn" />{misses.length ? plural(misses.length, 'Stelle', 'Stellen') + ' zum Wiederholen.' : 'Mit Hilfe geschafft.'}</>}</p>
           {misses.map((x) => <p key={x.ply + x.san} className="miss">{x.verdict && <VIcon v={x.verdict} size={18} />} <b>{moveNo(x.ply)} <San san={x.san} /></b> statt <b><San san={line.sans[x.ply]} /></b>{x.text && <>: <Txt>{x.text}</Txt></>}</p>)}

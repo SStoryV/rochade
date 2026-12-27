@@ -4,6 +4,7 @@ Stand: 27. Dezember 2026. Rochade ist für den privaten Gebrauch gemacht: kein K
 
 ## Neu in dieser Fassung
 
+- **Vollbild beim Spielen und Üben:** Am Handy nur noch Brett, Namen, Uhren und Knöpfe, hochkant und quer. Der Knopf oben rechts schaltet zurück, die Wahl wird gespeichert. Am PC unter „Optionen“, beim Ansehen einer Eröffnung über den Knopf unter dem Brett.
 - **Neue Geräusche:** Holzschläge aus freien Klangbibliotheken statt berechneter Töne. Neun Fassungen für den Zug, sechs für das Schlagen, je drei für Rochade und Schach, dazu ein eigener Klang für Matt und ein leises Geräusch beim Aufnehmen einer Figur. Die Klänge Pop, Glas und Retro sind entfernt. Zur Wahl stehen drei Bretter: Turnierbrett, mit Filz, schweres Brett.
 - **Ergebnis nach jeder Partie** mit „Partie analysieren“, „Nochmal spielen“, „Partie ansehen“ und „Zurück zum Hauptmenü“.
 - **Aus einer laufenden Partie ins Hauptmenü:** unter „Optionen“. Die Partie wartet dort zum Weiterspielen.
@@ -57,14 +58,14 @@ Die Klangqualität wurde nur gemessen (Pegel, Anschlag, Ausklang, Unterschiede),
 | --- | --- | --- |
 | Automatische Tests (Node, Go) | Regeln, Inhalte, Speichern, Sicherungen, Zugriffsschutz | 279 und 4 bestanden |
 | Stockfish-Prüfläufe | alle neuen Varianten, Lektionen, 22 Endspiele, Zugbewertungen | bestanden |
-| Chromium am PC (Browsersimulation) | 53 Bedientests: ganze Partie bis zum Matt, jedes Partieende mit allen Ausgängen, jeder Ton, Review, Training, Sicherung laden und speichern, Absturz, Unterbrechung | bestanden |
+| Chromium am PC (Browsersimulation) | 54 Bedientests: ganze Partie bis zum Matt, jedes Partieende mit allen Ausgängen, jeder Ton, Review, Training, Sicherung laden und speichern, Absturz, Unterbrechung | bestanden |
 | Chromium mit iPhone-Maßen (Simulation) | Installation, Update, Start ohne Netz, Partie, Berührungen, 22 Seiten in 320 bis 844 Punkten Breite | bestanden |
 | WebKitGTK 2.52 unter Linux (Technik von Safari, aber nicht Safari) | Start ohne Server, abgebrochener Download, harter Abbruch mitten in der Partie, Ton nach Unterbrechung | bestanden |
 | Wine unter Linux (kein Windows) | `Rochade.exe` startet, liefert aus, speichert unter AppData, übersteht harten Abbruch und beschädigte Datei | bestanden |
 | **Echtes Safari** | | **nicht geprüft** |
 | **Echtes iPhone** | | **nicht geprüft** |
 | **Echtes Windows** | | **nicht geprüft** |
-| **GitHub Actions und Pages** | Abläufe liegen bereit | **noch nie gelaufen** |
+| GitHub Actions und Pages | Bau, Tests und Bereitstellung der iPhone-Fassung | gelaufen, bestanden |
 
 ## Noch am echten Gerät zu prüfen
 

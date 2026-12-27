@@ -7,11 +7,14 @@ import type { Notation } from '../chess/san.ts'
 import type { Task } from '../chess/insight.ts'
 import type { Verdict } from '../chess/classify.ts'
 
+export type FullArea = 'spiel' | 'ueben' | 'ansehen'
 export interface Settings {
   theme: 'system' | 'light' | 'dark'; board: string; pieces: string; notation: Notation
   bg: string; tones: string; look: number; sound: boolean; coords: boolean; legal: boolean; animation: boolean; coach?: 'auto' | 'neu' | 'mittel' | 'stark'; threads: number; hash: number; lines: number
   /** Lautstärke 0 bis 100, Töne der Menüs, Trainingsziel in Minuten pro Tag. */
   volume: number; menu: boolean; /** Leises Geräusch beim Aufnehmen einer Figur. */ lift: boolean; goal: number
+  /** Vollbild je Bereich. Fehlt der Wert, gilt es am Handy beim Spielen, Üben und Prüfen. */
+  full: Partial<Record<FullArea, boolean>>
   /** Pfeil für den eigenen nächsten Zug beim Ansehen einer Eröffnung. */
   guide: boolean
   /** Züge des Gegners vorlesen. */
@@ -64,7 +67,7 @@ export interface State {
 const cores = typeof navigator === 'undefined' ? 4 : navigator.hardwareConcurrency || 4
 export const fresh = (): State => ({
   v: 1, savedAt: 0,
-  settings: { theme: 'dark', board: 'himmel', pieces: 'rochade', bg: 'kohle', tones: 'holz', look: 2, notation: 'figurine', sound: true, coords: true, legal: true, animation: true, threads: Math.max(1, Math.min(6, Math.floor(cores / 2))), hash: 128, lines: 3, volume: 80, menu: true, lift: true, goal: 20, guide: true, speak: false },
+  settings: { theme: 'dark', board: 'himmel', pieces: 'rochade', bg: 'kohle', tones: 'holz', look: 2, notation: 'figurine', sound: true, coords: true, legal: true, animation: true, threads: Math.max(1, Math.min(6, Math.floor(cores / 2))), hash: 128, lines: 3, volume: 80, menu: true, lift: true, full: {}, goal: 20, guide: true, speak: false },
   srs: {}, lines: {}, puzzles: { rating: 1000, solved: 0, failed: 0, streak: 0, best: 0, themes: {}, recent: [] },
   mistakes: {}, lessons: {}, time: {}, games: [], live: null, custom: [], daily: {}, time_control: '5+0', days: {}, trend: {}, plan: null, runs: {}, endgames: {}, masters: {}, studies: [], repertoire: [], cards: {}, stages: {}, blind: {}, checks: {}, backup: 0,
   ratings: { bullet: { value: 800, games: 0 }, blitz: { value: 800, games: 0 }, schnell: { value: 800, games: 0 }, frei: { value: 800, games: 0 } },
