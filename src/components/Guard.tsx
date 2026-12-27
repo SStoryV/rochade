@@ -1,5 +1,5 @@
 import { Component, type ReactNode } from 'react'
-import { TriangleAlert } from 'lucide-react'
+import { TriangleAlert } from './icons.tsx'
 import { Empty } from './ui.tsx'
 
 /** Ein Fehler auf einer Seite lässt Navigation und Spielstand unberührt. */

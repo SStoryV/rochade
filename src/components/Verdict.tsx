@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowRight, Microscope } from 'lucide-react'
+import { ArrowRight, Microscope } from './icons.tsx'
 import { Board } from './Board.tsx'
 import { Bar, Dialog, Nav, San, Txt } from './common.tsx'
 import { VIcon } from './VerdictIcon.tsx'

@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react'
-import { ArrowRight, Microscope, Play, RotateCcw } from 'lucide-react'
+import { ArrowRight, Microscope, Play, RotateCcw } from '../components/icons.tsx'
 import { Board } from '../components/Board.tsx'
+import { Wait } from '../components/Art.tsx'
 import { EvalBar, Head, San } from '../components/common.tsx'
-import { Empty, Stat } from '../components/ui.tsx'
+import { Empty, Finish, Podium, Stat } from '../components/ui.tsx'
 import { factsOf } from '../chess/facts.ts'
 import { fmtPawns, JUDGE, pickJudged, pointsFor, ROUND, verdictOf, type Judged } from '../chess/urteil.ts'
 import { pvToSan } from '../chess/uci.ts'
@@ -15,10 +16,11 @@ const KEY = 'urteil', CHOICES = ['2', '1', '0', '-1', '-2']
 export default function Judge() {
   useTraining('analyse')
   const d = useData<Judged>('urteile'), s = useStore(), [n, setN] = useState(0), best = s.runs[KEY]
-  if (d === undefined) return <div className="loading">Lädt …</div>
+  if (d === undefined) return <Wait />
   if (!d) return <><Head title="Stellung einschätzen" /><Empty icon={Microscope} title="Die Stellungen konnten nicht geladen werden" text="Öffne die Seite noch einmal, sobald die App vollständig geladen ist." /></>
-  if (!n) return <><Head title="Stellung einschätzen" text="Wer steht besser und warum?" /><section className="panel solo"><p className="prose">Du siehst eine Stellung aus einem Kurs oder einer Meisterpartie. Entscheide in Ruhe, wer besser steht. Danach siehst du das Urteil von Stockfish und woran man die Stellung erkennt.</p>
-    <p className="muted">{ROUND} Stellungen, je zwei Punkte für das genaue Urteil und einer, wenn du nur eine Stufe daneben liegst. {d.positions.length.toLocaleString('de-DE')} Stellungen, gerechnet mit {d.source}.</p><div className="statgrid two-up"><Stat label="Bestwert" value={best ? `${best.best} von ${ROUND * 2}` : '–'} /><Stat label="Runden" value={best?.last.length ?? 0} /></div><div className="actions"><button className="btn main cta" onClick={() => setN(1)}><Play size={18} />Runde starten</button></div></section></>
+  if (!n) return <><Head title="Stellung einschätzen" text="Wer steht besser und warum?" /><Podium hue="auswerten" art="analyse" title="Dein Urteil gegen Stockfish" text="Du siehst eine Stellung aus einem Kurs oder einer Meisterpartie und entscheidest, wer besser steht." stats={<><Stat label="Bestwert" value={best ? `${best.best} von ${ROUND * 2}` : '–'} /><Stat label="Runden" value={best?.last.length ?? 0} /></>}><button className="btn main" onClick={() => setN(1)}><Play size={17} />Runde starten</button></Podium>
+    <ol className="howto"><li><b>Schau in Ruhe</b>Material, Königssicherheit, aktive Figuren, Bauern. Es läuft keine Uhr.</li><li><b>Urteile in fünf Stufen</b>Zwei Punkte für das genaue Urteil, einer, wenn du nur eine Stufe daneben liegst.</li><li><b>Lies die Begründung</b>Danach siehst du das Urteil der Engine und woran man die Stellung erkennt.</li></ol>
+    <p className="muted small">{ROUND} Stellungen je Runde aus {d.positions.length.toLocaleString('de-DE')}, gerechnet mit {d.source}.</p></>
   return <Round key={n} d={d} again={() => setN(n + 1)} />
 }
 
@@ -28,7 +30,7 @@ function Round({ d, again }: { d: Judged; again: () => void }) {
   const say = (k: number) => { if (pick !== null) return; const p = pointsFor(k, real); setPick(k); setPts([...pts, p]); sound(p === 2 ? 'good' : p ? 'tap' : 'bad') }
   const on = () => { if (pick === null) return; if (i + 1 < list.length) { setI(i + 1); setPick(null); return } let record = false; update((x) => { record = noteRun(x, KEY, total); count(x, 'sprint') }); setOver({ record: record && total > 0 }); sound('end') }
   useKeys(over ? {} : { Enter: on, ...Object.fromEntries(CHOICES.map((c, k) => [String(k + 1), () => say(+c)])) })
-  if (over) return <><Head title="Stellung einschätzen" /><section className="panel solo"><h2>{over.record ? 'Neuer Bestwert' : 'Runde beendet'}</h2><div className="statgrid three-up"><Stat label="Punkte" value={`${total} von ${ROUND * 2}`} /><Stat label="Genau richtig" value={pts.filter((x) => x === 2).length} /><Stat label="Bestwert" value={s.runs[KEY]?.best ?? total} /></div><div className="actions"><button className="btn main" onClick={again}><RotateCcw size={16} />Noch eine Runde</button><a className="btn" href="#/training">Andere Übung</a></div></section></>
+  if (over) return <><Head title="Stellung einschätzen" /><Finish art={over.record ? 'sieg' : 'analyse'} title={over.record ? 'Neuer Bestwert' : 'Runde beendet'} text={total >= ROUND * 1.5 ? 'Du liest Stellungen sehr sicher.' : total >= ROUND ? 'Meist richtig. Achte bei den übrigen auf Könige und aktive Figuren.' : 'Vergleiche zuerst Material, dann Königssicherheit, dann Aktivität.'} stats={<><Stat label="Punkte" value={`${total} von ${ROUND * 2}`} /><Stat label="Genau richtig" value={pts.filter((x) => x === 2).length} /><Stat label="Bestwert" value={s.runs[KEY]?.best ?? total} /></>}><button className="btn main" onClick={again}><RotateCcw size={16} />Noch eine Runde</button><a className="btn" href="#/training">Andere Übung</a></Finish></>
   const san = pvToSan(fen, [uci], 1)[0]
   return <><Head title="Stellung einschätzen" text={`Stellung ${i + 1} von ${list.length}`} /><div className="play-grid"><div className={'board-col' + (pick !== null ? ' with-eval' : '')}>{pick !== null && <EvalBar score={{ cp: Math.round(v * 100) }} flip={false} />}<Board fen={fen} arrows={pick !== null ? [{ from: uci.slice(0, 2), to: uci.slice(2, 4), tone: 'best' }] : []} />
     <div className="under"><span className="turn"><i className={black ? 'b' : 'w'} />{black ? 'Schwarz' : 'Weiß'} am Zug</span><span className="muted">{plural(total, 'Punkt', 'Punkte')}</span></div></div>

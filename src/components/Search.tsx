@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react'
-import { BookOpen, Flag, GraduationCap, Puzzle, Microscope, Search as Icon, Trophy, type LucideIcon } from 'lucide-react'
+import { BookOpen, Flag, GraduationCap, Puzzle, Microscope, Search as Lens, Trophy, type Icon } from './icons.tsx'
 import { Dialog } from './common.tsx'
 import { courses, fold, THEMES } from '../data.ts'
 import { LESSONS } from '../content/lessons.ts'
@@ -9,8 +9,8 @@ import { PLACES } from '../nav.ts'
 import { get } from '../state/store.ts'
 import { go } from '../ui.ts'
 
-interface Hit { title: string; sub: string; path: string; icon: LucideIcon; hay: string }
-const hit = (title: string, sub: string, path: string, icon: LucideIcon, extra = ''): Hit => ({ title, sub, path, icon, hay: fold(`${title} ${sub} ${extra}`) })
+interface Hit { title: string; sub: string; path: string; icon: Icon; hay: string }
+const hit = (title: string, sub: string, path: string, icon: Icon, extra = ''): Hit => ({ title, sub, path, icon, hay: fold(`${title} ${sub} ${extra}`) })
 export function searchAll(q: string, all = index()): Hit[] {
   const words = fold(q).split(/\s+/).filter(Boolean); if (!words.length) return all.filter((h) => h.sub === 'Bereich').slice(0, 8)
   const score = (h: Hit) => (fold(h.title).startsWith(words[0]) ? 0 : fold(h.title).includes(words[0]) ? 1 : 2) + (h.sub === 'Bereich' ? 0 : 0.5)
@@ -27,7 +27,7 @@ export function index(): Hit[] {
 export function Search({ onClose }: { onClose: () => void }) {
   const [q, setQ] = useState(''), [at, setAt] = useState(0), all = useMemo(index, []), hits = useMemo(() => searchAll(q, all), [q, all]), list = useRef<HTMLDivElement>(null)
   const open = (h?: Hit) => { if (h) { onClose(); go(h.path) } }, step = (d: number) => { const n = Math.max(0, Math.min(hits.length - 1, at + d)); setAt(n); list.current?.children[n]?.scrollIntoView({ block: 'nearest' }) }
-  return <Dialog title="Suche" onClose={onClose}><label className="search"><Icon size={18} /><input autoFocus type="search" value={q} placeholder="Bereich, Eröffnung, Motiv oder Lektion" aria-label="Alles durchsuchen" onChange={(e) => { setQ(e.target.value); setAt(0) }}
+  return <Dialog title="Suche" onClose={onClose}><label className="search"><Lens size={18} /><input data-first type="search" value={q} placeholder="Bereich, Eröffnung, Motiv oder Lektion" aria-label="Alles durchsuchen" onChange={(e) => { setQ(e.target.value); setAt(0) }}
     onKeyDown={(e) => { if (e.key === 'ArrowDown') { e.preventDefault(); step(1) } else if (e.key === 'ArrowUp') { e.preventDefault(); step(-1) } else if (e.key === 'Enter') open(hits[at]) }} /></label>
     <div className="hits" ref={list}>{hits.map((h, i) => <button key={h.path + h.title} className={i === at ? 'on' : ''} onPointerEnter={() => setAt(i)} onClick={() => open(h)}><h.icon size={18} /><b>{h.title}</b><small>{h.sub}</small></button>)}{!hits.length && <p className="muted pad">Dazu gibt es nichts. Eröffnungen aus der großen Liste findest du unter Eröffnungen, Alle.</p>}</div></Dialog>
 }

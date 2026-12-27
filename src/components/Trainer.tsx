@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Chess } from 'chess.js'
-import { ArrowLeft, Check, Compass, FlipVertical2, MoveUpRight, Lightbulb, Maximize2, Minimize2, Pause, Play, RotateCcw, Shuffle, TriangleAlert } from 'lucide-react'
+import { ArrowLeft, Check, Compass, FlipVertical2, MoveUpRight, Lightbulb, Maximize2, Minimize2, Pause, Play, RotateCcw, Shuffle, TriangleAlert } from './icons.tsx'
 import { Mascot } from './Art.tsx'
 import { Board, type Arrow, type BoardMove } from './Board.tsx'
-import { MoveList, Nav, San, Seg, Txt } from './common.tsx'
-import { epd, type Course, type CourseLine } from '../chess/course.ts'
+import { Bar, MoveList, Nav, San, Seg, Txt } from './common.tsx'
+import { epd, titleOf, type Course, type CourseLine } from '../chess/course.ts'
 import { branches, heroBefore, heroMoves, heroToMove, judge, pickLine } from '../chess/training.ts'
 import { describeMove } from '../chess/describe.ts'
 import { fmtScore, VERDICT, type Verdict } from '../chess/classify.ts'
@@ -35,9 +35,9 @@ function explain(r: MoveReview, expected: string): string {
 }
 const known = new Map<string, Verdict>()
 
-export function Trainer({ course, line: first, mode, mixed = false, open = 1, onMode, onLine, onDone, next }: {
+export function Trainer({ course, line: first, mode, mixed = false, open = 1, onMode, onLine, onDone, next, aside }: {
   course: Course; line: CourseLine; mode: Mode; mixed?: boolean; /** Zählt gezielt gewählte Varianten. 0: Die Kursseite wurde nur geöffnet, das Vollbild wartet auf den ersten Zug. */ open?: number; onMode?: (m: Mode) => void; onLine?: (l: CourseLine, ply?: number) => void
-  onDone?: (ok: boolean) => void; next?: { title: string; run: () => void }
+  onDone?: (ok: boolean) => void; next?: { title: string; run: () => void }; /** Steht am PC unter der Übung, am Handy darunter. Im Vollbild entfällt es. */ aside?: ReactNode
 }) {
   const [roll, setRoll] = useState(false)
   const s = useStore()
@@ -129,11 +129,11 @@ export function Trainer({ course, line: first, mode, mixed = false, open = 1, on
   const from = Math.max(0, ply - 4), right = note && nextUci ? line.sans.slice(from, ply + 1) : null
   const arrows: Arrow[] = !view && mine && (hint > 1 || right) && nextUci ? [{ from: nextUci.slice(0, 2), to: nextUci.slice(2, 4), tone: 'hint' }] : view && myTurn && s.settings.guide ? ways.map((w) => ({ from: w.uci.slice(0, 2), to: w.uci.slice(2, 4), tone: w.uci === nextUci ? 'best' as const : 'user' as const })) : []
   const [full, toggleFull] = useFull(view ? 'ansehen' : 'ueben', began)
-  const card = s.srs[lineKey(line)], ok = misses.length === 0 && !helped
+  const card = s.srs[lineKey(line)], ok = misses.length === 0 && !helped, own = heroMoves(line, side), played = line.sans.slice(0, ply).filter((_, i) => heroToMove(side, i)).length
 
   const modes = onMode && <Seg label="Trainingsart" value={mode} onChange={onMode} items={[{ id: 'ansehen', title: 'Ansehen' }, { id: 'ueben', title: 'Üben' }, { id: 'pruefen', title: 'Prüfen' }]} />
 
-  return <div className={'play-grid' + (full ? ' full learn' : '')}>
+  return <div className={'play-grid' + (full ? ' vollbild learn' : '')}>
     <div className="board-col">
       {full && <div className="topbar"><button className="icon" aria-label="Zur Übersicht" title="Zur Übersicht" onClick={() => setBegan(false)}><ArrowLeft size={20} /></button>{modes ?? <b>{mixed ? 'Gemischte Varianten' : line.name}</b>}</div>}
       <Board fen={line.fens[ply]} flip={flip} last={ply ? line.ucis[ply - 1] : undefined} movable={mine || (view && myTurn) ? side : null}
@@ -150,9 +150,10 @@ export function Trainer({ course, line: first, mode, mixed = false, open = 1, on
     <section className="panel train" aria-label="Training">
       {!full && modes}
       <div className="line-title"><h2>{mixed && !done ? 'Gemischte Varianten' : line.name}</h2>{line.kind === 'falle' && (!mixed || done) && <span className="tag warn">Falle</span>}{card && card.box >= MASTERED_BOX && <span className="tag good">Beherrscht</span>}</div>
+      {!view && <div className="pace"><Bar value={own ? played / own : 0} /><small>{done ? plural(own, 'eigener Zug', 'eigene Züge') : `Zug ${Math.min(own, played + 1)} von ${own}`}{misses.length > 0 && `, ${plural(misses.length, 'Fehler', 'Fehler')}`}</small></div>}
       <div className="talk"><Mascot size={78} mood={done ? (ok ? 'froh' : 'denkt') : note ? 'oh' : 'froh'} /><div className="coach bubble" aria-live="polite">
         {done ? <>
-          {won && <p className="lead won"><Done size={26} />{course.title} geschafft! Du hast jede Variante fehlerfrei gespielt.</p>}
+          {won && <p className="lead won"><Done size={26} />{titleOf(course)} geschafft! Du hast jede Variante fehlerfrei gespielt.</p>}
           <p className="lead">{ok ? <><Check size={20} className="c-good" />Fehlerfrei gespielt.</> : <><TriangleAlert size={20} className="c-warn" />{misses.length ? plural(misses.length, 'Stelle', 'Stellen') + ' zum Wiederholen.' : 'Mit Hilfe geschafft.'}</>}</p>
           {misses.map((x) => <p key={x.ply + x.san} className="miss">{x.verdict && <VIcon v={x.verdict} size={18} />} <b>{moveNo(x.ply)} <San san={x.san} /></b> statt <b><San san={line.sans[x.ply]} /></b>{x.text && <>: <Txt>{x.text}</Txt></>}</p>)}
           {test && <p className="muted">{ok ? 'Die Variante kommt später wieder dran.' : 'Die Variante kommt in zehn Minuten wieder in deine Wiederholung.'}</p>}
@@ -180,18 +181,18 @@ export function Trainer({ course, line: first, mode, mixed = false, open = 1, on
         <button className="btn quiet" onClick={() => go('eroeffnungen/explorer/' + line.ucis.slice(0, ply).join(','))}><Compass size={16} />Frei ausprobieren</button>
         {view && <button className="btn quiet" aria-pressed={s.settings.guide} onClick={() => update((x) => { x.settings.guide = !x.settings.guide })}><MoveUpRight size={16} />{s.settings.guide ? 'Pfeil ausblenden' : 'Pfeil einblenden'}</button>}
       </div>
-      {!view && !done && <p className="muted small">{plural(heroMoves(line, side), 'eigener Zug', 'eigene Züge')}{misses.length > 0 && `, ${plural(misses.length, 'Fehler', 'Fehler')}`}</p>}
     </section>
+    {!full && aside}
   </div>
 }
 
 export const weightOf = (l: CourseLine) => { const c = get().srs[lineKey(l)]; return !c ? 3 : c.due <= Date.now() ? 4 + c.lapses : 1 / (1 + c.box) }
 
 /** Endloses Training: Der Gegner wählt bei jedem Durchgang eine andere Variante. */
-export function MixedTrainer({ course, onExit }: { course: Course; onExit: () => void }) {
+export function MixedTrainer({ course, onExit, aside }: { course: Course; onExit: () => void; aside?: ReactNode }) {
   const [line, setLine] = useState(() => pickLine(course, weightOf)), [n, setN] = useState(0)
   return <>
     <p className="strip"><Shuffle size={16} />Der Gegner wählt seine Antworten selbst. Linien, die dir schwerfallen, kommen öfter.{n > 0 && <b>{plural(n, 'Durchgang', 'Durchgänge')}</b>}<button className="link" onClick={onExit}>Einzelne Varianten</button></p>
-    <Trainer key={line.id + n} course={course} line={line} mode="pruefen" mixed next={{ title: 'Nächste Variante', run: () => { setLine(pickLine(course, weightOf, line.id)); setN(n + 1) } }} />
+    <Trainer key={line.id + n} course={course} line={line} mode="pruefen" mixed aside={aside} next={{ title: 'Nächste Variante', run: () => { setLine(pickLine(course, weightOf, line.id)); setN(n + 1) } }} />
   </>
 }

@@ -1,9 +1,11 @@
 import { useMemo, useState } from 'react'
-import { CalendarDays, Play, Shuffle, Target, Timer } from 'lucide-react'
+import { Brain, CalendarDays, Play, Target, Timer, type Icon } from '../components/icons.tsx'
+import { Motif } from '../components/Motif.tsx'
+import { Wait } from '../components/Art.tsx'
 import { Bar, Head, Seg } from '../components/common.tsx'
 import { PuzzleRunner } from '../components/PuzzleRunner.tsx'
 import { DIFFICULTY, THEMES, themeTitle, useData, type PuzzleSet } from '../data.ts'
-import { Count, Section, Stat } from '../components/ui.tsx'
+import { Count, Podium, Section, Stat } from '../components/ui.tsx'
 import { Ahead } from './Ahead.tsx'
 import { Sprint, SPRINTS } from './Sprint.tsx'
 import { dailyIndex, itemAt } from '../chess/puzzle.ts'
@@ -25,8 +27,8 @@ export function pool(d: PuzzleSet, theme: string, level: string, rating: number,
 
 export default function Tactics({ route }: { route: string[] }) {
   useTraining('taktik')
-  const d = useData<PuzzleSet>('puzzles'), [, theme = '', lv = 'auto'] = route
-  if (d === undefined) return <div className="loading">Lädt …</div>
+  const d = useData<PuzzleSet>('puzzles'), [, asked = '', lv = 'auto'] = route, theme = !asked || ['tag', 'voraus', 'sprint', 'themen'].includes(asked) || themeTitle(asked) !== asked ? asked : 'zufall'
+  if (d === undefined) return <Wait />
   if (d === null) return <><Head title="Taktik" /><p className="error">Die Aufgabendatenbank fehlt in dieser Installation.</p></>
   if (theme === 'tag') return <Daily d={d} />
   if (theme === 'voraus') return <Ahead d={d} />
@@ -40,17 +42,15 @@ function Hub({ d }: { d: PuzzleSet }) {
   const x = DIFFICULTY.find((y) => y.id === level), range = !x ? 'Passt sich deiner Wertung an' : x.max > 3000 ? `Ab Wertung ${x.min}` : x.min ? `Wertung ${x.min} bis ${x.max}` : `Bis Wertung ${x.max}`
   const amount = useMemo(() => { const got = new Set(p.done); return new Map(THEMES.map((t) => { const l = matching(d, t.id, level); return [t.id, { of: l.length, got: l.filter((i) => got.has(d.puzzles[i][0])).length }] })) }, [d, level, p.done.length])
   const list = THEMES.map((t) => { const y = p.themes[t.id] ?? [0, 0], n = y[0] + y[1]; return { t, n, rate: n ? y[0] / n : null, ...amount.get(t.id)! } }), shown = sort === 'alle' ? list : list.filter((y) => y.n >= 3).sort((a, b) => a.rate! - b.rate!)
-  return <><Head title="Taktik" text={`${d.puzzles.length.toLocaleString('de-DE')} geprüfte Aufgaben aus echten Partien`}><button className="btn main" onClick={() => go(`taktik/zufall/${level}`)}><Play size={16} />Aufgaben lösen</button></Head>
-    <div className="statgrid"><Stat label="Taktikwertung" value={p.rating} /><Stat label="Auf Anhieb" value={p.solved.toLocaleString('de-DE')} /><Stat label="Erfolgsquote" value={tried ? Math.round((p.solved / tried) * 100) + ' %' : '–'} note={plural(tried, 'Versuch', 'Versuche')} /><Stat label="In Folge" value={p.streak} note={`Rekord ${p.best}`} /></div>
-    <Count n={p.done.length} of={d.puzzles.length} what="Taktikaufgaben gelöst" />
-    <Section title="Spielarten"><div className="modes">
-      <button className="mode first" onClick={() => go(`taktik/zufall/${level}`)}><Shuffle size={24} /><b>Gemischt</b><small>Alle Motive. Du weißt vorher nicht, was kommt.</small></button>
-      <a className="mode" href="#/taktik/tag"><CalendarDays size={24} /><b>Tägliches Rätsel</b><small>{daily === undefined ? 'Für heute noch offen' : daily ? 'Heute auf Anhieb gelöst' : 'Heute mit Umweg gelöst'}</small></a>
-      <a className="mode" href="#/taktik/sprint"><Timer size={24} /><b>Sprint</b><small>{best ? `Dein Rekord: ${best}` : 'Auf Zeit, drei Fehler erlaubt'}</small></a>
-      <a className="mode" href="#/fehler"><Target size={24} /><b>Meine Fehler</b><small>{wrong ? `${wrong} jetzt dran` : 'Aus deinen eigenen Partien'}</small></a></div></Section>
+  const card = (href: string, I: Icon, title: string, text: string, mark = false) => <a className="mode" href={'#/' + href}><span className={'glyph' + (mark ? ' lit' : '')}><I size={22} /></span><b>{title}</b><small>{text}</small></a>, total = d.puzzles.length
+  return <><Head title="Taktik" text={`${total.toLocaleString('de-DE')} geprüfte Aufgaben aus echten Partien`} />
+    <Podium hue="taktik" art="taktik" title="Finde den besten Zug" text="Alle Motive gemischt und nah an deiner Wertung. Du weißt vorher nicht, was kommt." value={p.done.length / total} note={`${p.done.length.toLocaleString('de-DE')} von ${total.toLocaleString('de-DE')} gelöst`}
+      stats={<><Stat label="Wertung" value={p.rating} /><Stat label="Auf Anhieb" value={p.solved.toLocaleString('de-DE')} /><Stat label="Quote" value={tried ? Math.round((p.solved / tried) * 100) + ' %' : '–'} /><Stat label="In Folge" value={p.streak} note={p.best > p.streak ? `Rekord ${p.best}` : undefined} /></>}>
+      <button className="btn main" onClick={() => go('taktik/zufall/auto')}><Play size={17} />Aufgaben lösen</button></Podium>
+    <div className="modes">{card('taktik/tag', CalendarDays, 'Tagesrätsel', daily === undefined ? 'Heute noch offen' : daily ? 'Auf Anhieb gelöst' : 'Mit Umweg gelöst', daily === undefined)}{card('taktik/sprint', Timer, 'Sprint', best ? `Rekord ${best}` : 'Auf Zeit, drei Fehler frei')}{card('taktik/voraus', Brain, 'Vorausdenken', s.runs.voraus?.best ? `Rekord ${s.runs.voraus.best}` : 'Züge im Kopf spielen')}{card('fehler', Target, 'Meine Fehler', wrong ? `${wrong} jetzt dran` : 'Aus deinen Partien', wrong > 0)}</div>
     <Section title="Nach Motiv" text={range} more={<Seg label="Reihenfolge" value={sort} onChange={setSort} items={[{ id: 'alle', title: 'Alle' }, { id: 'schwach', title: 'Schwächste zuerst' }]} />}>
       <div className="filters" role="group" aria-label="Schwierigkeit">{[{ id: 'auto', title: 'Automatisch' }, ...DIFFICULTY].map((y) => <button key={y.id} className={'chip' + (level === y.id ? ' on' : '')} aria-pressed={level === y.id} onClick={() => setLevel(y.id)}>{y.title}</button>)}</div>
-      {shown.length ? <div className="themes">{shown.map(({ t, n, rate, of, got }) => <a key={t.id} href={`#/taktik/${t.id}/${level}`}><b>{t.title}</b><small>{t.text}</small><span className="score-l"><Bar value={of ? got / of : 0} /><small>{got} von {of} gelöst{rate !== null && <span className={n < 3 ? '' : rate < 0.5 ? 'c-bad' : rate < 0.7 ? 'c-warn' : ''} title={`Erfolgsquote aus ${plural(n, 'Versuch', 'Versuchen')}`}> · {Math.round(rate * 100)} % richtig</span>}</small></span></a>)}</div> : <p className="muted">Ab drei Versuchen je Motiv lässt sich sagen, was dir schwerfällt.</p>}</Section>
+      {shown.length ? <div className="motifs">{shown.map(({ t, n, rate, of, got }) => <a key={t.id} href={`#/taktik/${t.id}/${level}`}><Motif id={t.id} /><span className="row-t"><b>{t.title}</b><small>{t.text}</small><span className="score-l"><Bar value={of ? got / of : 0} /><small>{got} von {of}{rate !== null && <span className={n < 3 ? '' : rate < 0.5 ? 'c-bad' : rate < 0.7 ? 'c-warn' : ''} title={`Erfolgsquote aus ${plural(n, 'Versuch', 'Versuchen')}`}>, {Math.round(rate * 100)} % richtig</span>}</small></span></span></a>)}</div> : <p className="muted">Ab drei Versuchen je Motiv lässt sich sagen, was dir schwerfällt.</p>}</Section>
     <p className="muted small">{d.source}</p></>
 }
 

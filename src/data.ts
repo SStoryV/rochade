@@ -2,10 +2,12 @@ import { asset } from './web.ts'
 import { useEffect, useState } from 'react'
 import { Chess } from 'chess.js'
 import { epd, parseCourse, parseCourseLine, slug, type Course } from './chess/course.ts'
+import { germanName, germanParts } from './chess/names.ts'
+import { unpack, type Packed } from './chess/pack.ts'
 import { parsePgn } from './chess/pgn.ts'
 import { get } from './state/store.ts'
 
-const raw = import.meta.glob('../content/courses/*.md', { eager: true, query: '?raw', import: 'default' }) as Record<string, string>
+const raw = import.meta.glob('../content/courses/*.md', { eager: true, query: '?kurs', import: 'default' }) as Record<string, Packed>
 const ORDER = ['alien-gambit', 'italian-game', 'fried-liver', 'stafford-gambit', 'queens-gambit', 'sicilian-defense', 'caro-kann', 'ruy-lopez', 'london-system', 'french-defense', 'kings-indian']
 const rank = (c: Course) => { const i = ORDER.indexOf(c.id); return i < 0 ? 99 : i }
 let built: Course[] | null = null, customKey = '', custom: Course[] = []
@@ -34,7 +36,7 @@ export function readCustom(src: string): Course {
   const c = parseCourse(src); return { ...c, id: 'eigen-' + c.id, custom: true, group: 'Eigene', lines: c.lines.map((l) => ({ ...l, courseId: 'eigen-' + c.id })) }
 }
 export function courses(): Course[] {
-  built ??= Object.values(raw).map(parseCourse).sort((a, b) => rank(a) - rank(b) || a.title.localeCompare(b.title))
+  built ??= Object.values(raw).map(unpack).sort((a, b) => rank(a) - rank(b) || a.title.localeCompare(b.title))
   const k = get().custom.join('\u0000')
   if (k !== customKey) { customKey = k; custom = get().custom.flatMap((s) => { try { return [readCustom(s)] } catch { return [] } }) }
   return [...custom, ...built]
@@ -55,32 +57,24 @@ export function useData<T>(name: string): T | null | undefined {
   return d
 }
 
-export const DE_NAMES: [RegExp, string][] = [
-  [/^Sicilian Defense/, 'Sizilianisch'], [/^French Defense/, 'Französisch'], [/^Ruy Lopez/, 'Spanisch'], [/^Italian Game/, 'Italienisch'], [/^King's Gambit/, 'Königsgambit'], [/^Queen's Gambit/, 'Damengambit'],
-  [/^King's Indian Defense/, 'Königsindisch'], [/^Queen's Indian Defense/, 'Damenindisch'], [/^Nimzo-Indian/, 'Nimzowitsch-Indisch'], [/^English Opening/, 'Englisch'], [/^Dutch Defense/, 'Holländisch'], [/^Scandinavian/, 'Skandinavisch'],
-  [/^Scotch/, 'Schottisch'], [/^Slav Defense/, 'Slawisch'], [/^Semi-Slav/, 'Halbslawisch'], [/^Russian|^Petrov/, 'Russisch'], [/^Vienna/, 'Wiener Partie'], [/^Danish/, 'Dänisches Gambit'], [/^Four Knights/, 'Vierspringerspiel'], [/^Three Knights/, 'Dreispringerspiel'],
-  [/^Catalan/, 'Katalanisch'], [/^Bishop's Opening/, 'Läuferspiel'], [/^Center Game/, 'Mittelgambit'], [/^Alekhine/, 'Aljechin-Verteidigung'], [/^Latvian/, 'Lettisches Gambit'], [/^Benoni/, 'Benoni'], [/^Bird/, 'Bird-Eröffnung'], [/^Queen's Pawn/, 'Damenbauernspiel'], [/^King's Pawn/, 'Königsbauernspiel'], [/^Philidor/, 'Philidor-Verteidigung'], [/^Ponziani/, 'Ponziani-Eröffnung'], [/^Hungarian/, 'Ungarisch'], [/^Zukertort/, 'Zukertort'], [/^Polish/, 'Polnisch'],
-]
-export const germanOf = (name: string) => DE_NAMES.find(([re]) => re.test(name))?.[1]
 export const fold = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ß/g, 'ss').replace(/[^a-z0-9 ]/g, '')
 
+/** Suchtexte in beiden Sprachen, einmal je Liste berechnet: deutscher Name zuerst, dann Code und Originalname. */
+const hays = new WeakMap<Eco, [de: string, all: string, len: number][]>()
 export function searchOpenings(eco: Eco, q: string, code = ''): number[] {
   const words = fold(q).split(/\s+/).filter(Boolean), out: [number, number][] = []
-  eco.openings.forEach(([e, n], i) => {
-    if (code && !e.startsWith(code)) return
-    const hay = fold(`${e} ${n} ${germanOf(n) ?? ''}`)
-    if (words.every((w) => hay.includes(w))) out.push([i, eco.openings[i][2].split(' ').length + (words.length && fold(n).startsWith(words[0]) ? -50 : 0)])
-  })
-  return out.sort((a, b) => a[1] - b[1] || eco.openings[a[0]][1].localeCompare(eco.openings[b[0]][1])).map((x) => x[0])
+  let hay = hays.get(eco); if (!hay) hays.set(eco, hay = eco.openings.map(([e, n, m]) => { const de = fold(germanName(n)); return [de, `${de} ${fold(`${e} ${n}`)}`, m.split(' ').length] }))
+  hay.forEach(([de, all, len], i) => { if ((!code || eco.openings[i][0].startsWith(code)) && words.every((w) => all.includes(w))) out.push([i, len + (words.length && (de.startsWith(words[0]) || fold(eco.openings[i][1]).startsWith(words[0])) ? -50 : 0)]) })
+  return out.sort((a, b) => a[1] - b[1] || hay[a[0]][0].localeCompare(hay[b[0]][0])).map((x) => x[0])
 }
 
 /** Macht aus einem Eintrag der Eröffnungsliste einen trainierbaren Kurs samt benannter Fortsetzungen. */
 export function courseFromEco(eco: Eco, idx: number, side?: 'w' | 'b'): Course {
   const [code, name, moves] = eco.openings[idx], n = moves.split(' ').length, s = side ?? (n % 2 ? 'w' : 'b')
-  const c: Course = { id: `eco-${idx}-${s}`, title: name, name, side: s, eco: code, level: '', group: 'ECO', short: '', overview: '', ideasWhite: [], ideasBlack: [], plans: [], mistakes: [], lines: [], comments: {} }
+  const c: Course = { id: `eco-${idx}-${s}`, title: germanName(name), name, side: s, eco: code, level: '', group: 'ECO', short: '', overview: '', ideasWhite: [], ideasBlack: [], plans: [], mistakes: [], lines: [], comments: {} }
   const subs = eco.openings.map((o, i) => [i, o] as const).filter(([i, o]) => i === idx || o[2].startsWith(moves + ' ')).sort((a, b) => a[1][2].length - b[1][2].length).slice(0, 60)
   for (const [i, o] of subs) {
-    const l = parseCourseLine(c.id, i === idx ? 'Grundlinie' : o[1].startsWith(name) ? o[1].slice(name.length).replace(/^[:,]\s*/, '') || 'Fortsetzung' : o[1], i === idx ? 'haupt' : 'neben', '', o[2], c.comments, s)
+    const l = parseCourseLine(c.id, i === idx ? 'Grundlinie' : o[1].startsWith(name) ? germanParts(o[1].slice(name.length).replace(/^[:,]\s*/, '')) || 'Fortsetzung' : germanName(o[1]), i === idx ? 'haupt' : 'neben', '', o[2], c.comments, s)
     l.id = 'e' + i; c.lines.push(l)
   }
   return c

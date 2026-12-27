@@ -1,9 +1,9 @@
 import { useState } from 'react'
-import { Check, ChevronRight, Play } from 'lucide-react'
+import { Check, ChevronRight, Play } from '../components/icons.tsx'
 import { Head, Txt } from '../components/common.tsx'
 import { Mini } from '../components/Mini.tsx'
 import { Practice } from '../components/Practice.tsx'
-import { Count, Section } from '../components/ui.tsx'
+import { Count, Podium, Section } from '../components/ui.tsx'
 import { EG_GROUPS, ENDGAMES, type Endgame } from '../content/endgames.ts'
 import { nextEndgame } from '../state/endgames.ts'
 import { count, update, useStore } from '../state/store.ts'
@@ -15,7 +15,8 @@ export default function Endgames({ route }: { route: string[] }) {
   const s = useStore(), e = ENDGAMES.find((x) => x.id === route[1])
   if (e) return <Play1 key={e.id} e={e} />
   const done = ENDGAMES.filter((x) => s.endgames[x.id]?.wins).length, nx = nextEndgame(s)
-  return <><Head title="Endspiele" text={`${done} von ${ENDGAMES.length} Stellungen geschafft`}><a className="btn main" href={`#/endspiele/${nx.id}`}><Play size={16} />{done ? 'Weiter' : 'Anfangen'}: {nx.title}</a></Head>
+  return <><Head title="Endspiele" text="Wichtige Stellungen gegen Stockfish ausspielen" />
+    <Podium hue="endspiele" art="endspiel" kick={done === ENDGAMES.length ? 'Alles geschafft. Zum Auffrischen' : done ? 'Hier geht es weiter' : 'Womit du anfängst'} title={nx.title} text={`${nx.goal === 'win' ? 'Gewinne diese Stellung' : 'Halte diese Stellung remis'}. ${nx.idea.split('. ')[0].replace(/\.$/, '')}.`} value={done / ENDGAMES.length} note={`${done} von ${ENDGAMES.length} Stellungen geschafft`}><a className="btn main" href={`#/endspiele/${nx.id}`}><Play size={17} />{done ? 'Weiter' : 'Anfangen'}</a></Podium>
     {EG_GROUPS.map((g) => <Section key={g.id} title={g.title} text={g.text}><div className="egrid">{ENDGAMES.filter((x) => x.group === g.id).map((x) => { const st = s.endgames[x.id]; return <a key={x.id} className="ecard" href={`#/endspiele/${x.id}`}><Mini fen={x.fen} flip={x.fen.split(' ')[1] === 'b'} /><span className="row-t"><b>{x.title}</b><small>{x.goal === 'win' ? 'Gewinnen' : 'Remis halten'}, {LEVEL[x.level]}</small>{st?.wins ? <span className="tag good"><Check size={13} />{st.best} Züge</span> : st?.tries ? <span className="tag">{plural(st.tries, 'Versuch', 'Versuche')}</span> : null}</span><ChevronRight size={18} className="chev" /></a> })}</div></Section>)}</>
 }
 function Play1({ e }: { e: Endgame }) {

@@ -37,7 +37,7 @@ export function insights(s: State, now = Date.now()): Insight[] {
   }
   const lost = games.filter((g) => scoreOf(g) === 0), late = lost.filter((g) => g.reason === 'zeit')
   if (lost.length >= 5 && late.length / lost.length >= 0.3) out.push({ id: 'zeit', tone: 'info', title: 'Die Uhr kostet dich Partien', text: `${late.length} von ${lost.length} Niederlagen durch Zeitüberschreitung. Mit Inkrement bleibt dir Zeit für die Endphase.`, href: 'spielen', cta: 'Bedenkzeit ändern' })
-  const t = weakTheme(s); if (t && t.rate < 0.6) out.push({ id: 'motiv', tone: 'warn', title: `${t.t.title} fallen dir schwer`, text: `${pct(t.rate)} richtig bei ${plural(t.n, 'Versuch', 'Versuchen')}.`, href: `taktik/${t.t.id}/auto`, cta: 'Motiv üben' })
+  const t = weakTheme(s); if (t && t.rate < 0.6) out.push({ id: 'motiv', tone: 'warn', title: `Schwächstes Motiv: ${t.t.title}`, text: `${pct(t.rate)} richtig bei ${plural(t.n, 'Versuch', 'Versuchen')}. Ein paar gezielte Aufgaben bringen hier am meisten.`, href: `taktik/${t.t.id}/auto`, cta: 'Motiv üben' })
   const open = games.filter((g) => g.moves.length > 9 && !g.accuracy).length
   if (open) out.push({ id: 'offen', tone: 'info', title: `${plural(open, 'Partie ist', 'Partien sind')} noch nicht ausgewertet`, text: 'Erst die Auswertung macht aus Fehlern Aufgaben.', href: 'partien', cta: 'Zum Archiv' })
   return out

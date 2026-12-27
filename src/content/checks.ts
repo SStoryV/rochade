@@ -17,6 +17,8 @@ const ALL: Part[] = [
   { title: 'Ton und Stimme', steps: [
     { id: 'ton', title: 'Zugtöne', how: 'Öffne „Design und Töne“, dann „Töne“, und tippe unter „Jeden Ton anhören“ alles durch. Tippe mehrmals auf „Zug“.', good: 'Es klingt nach Holz auf Holz. Schlagen, Rochade und Schach sind klar verschieden, und kein Zug klingt wie der davor.', bad: 'Prüfe die Lautstärke in der App und am Gerät.', href: 'design' },
     { id: 'stimme', title: 'Sprachansage', how: 'Starte Blindschach „Ganz blind“ mit eingeschalteter Ansage und warte auf den Gegnerzug.', good: 'Eine deutsche Stimme sagt den Zug an.', bad: 'Es fehlt eine deutsche Stimme. Auf dem iPhone lädst du sie unter Einstellungen, Bedienungshilfen, Gesprochene Inhalte, in Windows unter Zeit und Sprache.', href: 'blind' } ] },
+  { title: 'Aussehen', steps: [
+    { id: 'figuren', title: 'Figuren und Brett', how: 'Öffne „Design und Töne“ und tippe nacheinander ein paar Figurensätze und Bretter an.', good: 'Das große Brett oben ändert sich sofort. Alle Figuren sind scharf und auf hellen wie dunklen Feldern gut zu erkennen.', bad: 'Fehlen Bilder, öffne die App einmal mit Internet und warte auf „Offline bereit“.', href: 'design' } ] },
   { title: 'Ganze Partien', steps: [
     { id: 'partie', title: 'Eine Partie bis zum Ende', how: 'Spiele gegen Mika bis zum Matt oder gib auf.', good: 'Am Ende steht das Ergebnis, und du kannst das Game Review öffnen.', bad: 'Meldet sich der Gegner nicht, erscheint „Noch einmal“. Ein Tippen darauf lässt ihn ziehen.', href: 'spielen' },
     { id: 'review', title: 'Game Review', how: 'Öffne nach der Partie das Game Review und blättere mit den Pfeilen durch.', good: 'Jeder Zug hat ein Urteil, zu Fehlern steht ein besserer Zug.', href: 'partien' },

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { ArrowRight, Check, RotateCcw, TriangleAlert, Undo2 } from 'lucide-react'
+import { ArrowRight, Check, RotateCcw, TriangleAlert, Undo2 } from './icons.tsx'
 import { Board } from './Board.tsx'
 import { Txt } from './common.tsx'
 import { REASON } from './GameList.tsx'

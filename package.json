@@ -1,6 +1,6 @@
 {
   "name": "rochade",
-  "version": "1.0.0",
+  "version": "1.2.0",
   "private": true,
   "type": "module",
   "license": "GPL-3.0-or-later",
@@ -15,12 +15,13 @@
   },
   "dependencies": {
     "@fontsource-variable/figtree": "^6.0.0",
+    "@fontsource-variable/gabarito": "^6.0.0",
     "chess.js": "^1.4.0",
-    "lucide-react": "^1.96.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@phosphor-icons/core": "^2.1.1",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",

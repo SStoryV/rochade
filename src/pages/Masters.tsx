@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Chess } from 'chess.js'
-import { ArrowRight, ChevronRight, Eye, Lightbulb, Microscope, Pause, Play, RotateCcw, Target } from 'lucide-react'
+import { ArrowRight, ChevronRight, Eye, Lightbulb, Microscope, Pause, Play, RotateCcw, Target } from '../components/icons.tsx'
 import { Board, type Arrow, type BoardMove } from '../components/Board.tsx'
 import { Bar, Head, MoveList, Nav, San, Seg, Txt } from '../components/common.tsx'
 import { Mini } from '../components/Mini.tsx'
-import { Count, Section, Stat } from '../components/ui.tsx'
+import { Count, Podium, Section, Stat } from '../components/ui.tsx'
 import { VIcon } from '../components/VerdictIcon.tsx'
 import { describeMove } from '../chess/describe.ts'
 import { VERDICT, type Verdict } from '../chess/classify.ts'
@@ -25,8 +25,8 @@ export default function Masters({ route }: { route: string[] }) {
   const s = useStore(), g = MASTERS.find((x) => x.id === route[1])
   if (g) return <One key={g.id} g={g} view={route[2] === 'ansehen'} />
   const done = MASTERS.filter((x) => s.masters[x.id]).length, nx = nextMaster(s)
-  return <><Head title="Meisterpartien" text={`${done} von ${MASTERS.length} mitgeraten`}><a className="btn main" href={`#/meister/${nx.id}`}><Play size={16} />{nx.title}</a></Head>
-    <p className="muted intro">Du übernimmst die Seite des Siegers und suchst jeden Zug selbst. Danach siehst du, was gespielt wurde und wie gut deine Idee war.</p>
+  return <><Head title="Meisterpartien" text="Berühmte Partien nachspielen und mitraten" />
+    <Podium hue="meister" art="meister" kick={`${surname(nx.white)} – ${surname(nx.black)}, ${nx.place} ${nx.year}`} title={nx.title} text="Du übernimmst die Seite des Siegers und suchst jeden Zug selbst. Danach siehst du, was gespielt wurde und wie gut deine Idee war." value={done / MASTERS.length} note={`${done} von ${MASTERS.length} mitgeraten`}><a className="btn main" href={`#/meister/${nx.id}`}><Play size={17} />Mitraten</a><a className="btn" href={`#/meister/${nx.id}/ansehen`}><Eye size={17} />Nur ansehen</a></Podium>
     {MG_GROUPS.map((x) => <Section key={x.id} title={x.title} text={x.text}><div className="egrid">{MASTERS.filter((y) => y.group === x.id).map((y) => <a key={y.id} className="ecard" href={`#/meister/${y.id}`}><Mini fen={cover(y)} flip={y.hero === 'b'} /><span className="row-t"><b>{y.title}</b><small>{surname(y.white)} – {surname(y.black)}, {y.year}</small>{s.masters[y.id] && <span className="tag good">{s.masters[y.id].best} % getroffen</span>}</span><ChevronRight size={18} className="chev" /></a>)}</div></Section>)}</>
 }
 

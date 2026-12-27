@@ -7,6 +7,7 @@ import { epd, parseCourse } from '../src/chess/course.ts'
 import { bookOf } from '../src/chess/praxis.ts'
 import { deckOf } from '../src/chess/cards.ts'
 import { shortest, stage } from '../src/chess/springer.ts'
+import { voll } from './stand.mjs'
 const { chromium } = createRequire(import.meta.url)('playwright')
 const BASE = process.env.ROCHADE_URL ?? 'http://127.0.0.1:47615', only = process.argv.slice(2)
 const italian = bookOf(parseCourse(readFileSync(new URL('../content/courses/italian-game.md', import.meta.url), 'utf8')))
@@ -17,7 +18,7 @@ const has = (n) => { try { readFileSync(new URL(`../dist/data/${n}.json`, import
 // Jeder Test räumt seine Fenster weg, sonst geht bei langen Läufen der Arbeitsspeicher aus.
 const scope = new AsyncLocalStorage()
 async function page(isolated = true, viewport = { width: 1440, height: 900 }) {
-  const ctx = await browser.newContext({ viewport }), p = await ctx.newPage(); scope.getStore()?.push(ctx)
+  const ctx = await browser.newContext({ viewport }), p = await ctx.newPage(); scope.getStore()?.push(ctx); ctx.setDefaultTimeout(12000)
   p.errors = []; p.on('pageerror', (e) => p.errors.push(e.message)); p.on('dialog', (d) => d.accept())
   if (isolated) await p.route('**/api/state', (r) => r.abort())
   p.open = async (r) => { await p.goto(BASE + '/#/' + r); await p.waitForSelector('main'); await p.waitForSelector('#splash', { state: 'detached' }) }
@@ -71,7 +72,7 @@ const tests = {
   },
   async navigation() {
     const p = await page(); await p.open('start')
-    for (const n of ['Spielen', 'Training', 'Taktik', 'Eröffnungen', 'Endspiele', 'Lektionen', 'Meine Fehler', 'Analyse', 'Partien', 'Fortschritt', 'Design und Töne', 'Einstellungen', 'Start']) { await p.locator('.side-list').getByRole('link', { name: n, exact: true }).click(); await p.waitForSelector('.side-list a.on:has-text("' + n + '")'); await p.waitForSelector(`main h1:text-is("${n}")`) }
+    for (const n of ['Spielen', 'Training', 'Taktik', 'Eröffnungen', 'Endspiele', 'Lektionen', 'Meine Fehler', 'Analyse', 'Partien', 'Fortschritt', 'Design und Töne', 'Einstellungen', 'Start']) { await p.locator('.side-list').getByRole('link', { name: n, exact: true }).click(); await p.waitForSelector('.side-list a.on:has-text("' + n + '")'); await p.waitForSelector(n === 'Start' ? 'main .hero' : `main h1:text-is("${n}")`) }
     // Unterseite mit Weg zurück, Suche per Tastatur, direkter Einstieg auf einer Unterseite.
     await p.open('training'); await p.locator('main a', { hasText: 'Koordinaten' }).click(); await p.waitForSelector('h1:text-is("Koordinaten")'); await p.locator('.crumb').click(); await p.waitForSelector('h1:text-is("Training")')
     await p.keyboard.press('Control+k'); await p.getByLabel('Alles durchsuchen').fill('lucena'); await p.waitForSelector('.hits button:has-text("Endspiel")'); await p.keyboard.press('Enter'); await p.waitForSelector('text=Ziel: Gewinn')
@@ -189,7 +190,7 @@ const tests = {
     ok(k.startsWith('line:fried-liver/'), 'Wiederholungskarte fehlt'); eq(st.srs[k].lapses, 1, 'Fehlerzähler'); eq(Object.values(st.mistakes)[0].played, 'a3', 'Fehlerliste')
     // fällig machen, dann Wiederholung öffnen
     await p.evaluate((k) => { const s = JSON.parse(localStorage.rochade); s.srs[k].due = 1; s.savedAt = Date.now() + 1e6; localStorage.rochade = JSON.stringify(s) }, k)
-    await p.goto('about:blank'); await p.open('start'); await p.getByText(/^(1 fällig zur Wiederholung|Fällige Wiederholungen)$/).click(); await p.waitForSelector('h1:text-is("Wiederholen")')
+    await p.goto('about:blank'); await p.open('start'); await p.locator('.plan-list a', { hasText: 'Fällige Wiederholungen' }).click(); await p.waitForSelector('h1:text-is("Wiederholen")')
     await p.waitForSelector('text=Du bist am Zug'); const d = new Chess(); for (const s of line) { const u = uci(d.fen(), s); if (d.turn() === 'w') await p.click2(u); d.move(s); await p.board(place(d.fen())) }
     await p.waitForSelector('text=Fehlerfrei gespielt'); await p.getByRole('button', { name: 'Abschließen' }).click(); await p.waitForSelector('text=1 von 1 Aufgabe auf Anhieb richtig'); return p
   },
@@ -198,7 +199,7 @@ const tests = {
     const p = await page(); await p.open('eroeffnungen/explorer'); await p.waitForSelector('.xtable button'); await p.locator('.xtable button', { hasText: 'd4' }).first().click(); await p.board('rnbqkbnr/pppppppp/8/8/3P4'); await p.click2('g8f6'); await p.waitForSelector('.pv')
     await p.open('eroeffnungen/alle'); await p.getByLabel('Eröffnung suchen').fill('trompowsky'); await p.waitForSelector('.eco-list a:has-text("Trompowsky")'); await p.locator('.eco-list a').first().click(); await p.waitForSelector('text=Grundlinie')
     await p.open('eroeffnungen'); await p.getByText('Eigenen Kurs hinzufügen').click(); await p.locator('dialog input').first().fill('Trompowsky'); await p.locator('dialog textarea').fill('1. d4 Nf6 2. Bg5 {Trompowsky.} Ne4 (2... d5 3. Bxf6 exf6) 3. Bf4'); await p.getByText('Kurs speichern').click(); await p.waitForSelector('h1:has-text("Trompowsky")'); eq(await p.locator('.line-list button').count(), 2, 'Linien aus PGN')
-    await p.getByRole('button', { name: 'Löschen' }).click(); await p.getByRole('button', { name: 'Kurs löschen' }).click(); await p.waitForSelector('h1:has-text("Eröffnungen")'); return p
+    await p.getByRole('button', { name: 'Kurs löschen' }).click(); await p.locator('dialog').getByRole('button', { name: 'Kurs löschen' }).click(); await p.waitForSelector('h1:has-text("Eröffnungen")'); return p
   },
   async partie() {
     const p = await page(); await p.open('spielen'); await p.locator('.botgrid button', { hasText: 'Mika' }).click(); await p.locator('.seg button', { hasText: 'Weiß' }).click(); await p.locator('.time').click(); await p.getByRole('button', { name: '5 min', exact: true }).click(); await p.getByText('Partie starten').click()
@@ -230,7 +231,7 @@ const tests = {
     await tab('Chancen'); await p.waitForSelector('.chances article:has-text("Ungedeckte Figur")'); await tab('Eröffnung'); await p.waitForSelector('text=Wo die Theorie endete'); await p.waitForSelector('a:has-text("trainieren")')
     await tab('Training'); await p.getByText('Fehler dieser Partie üben').click(); await p.waitForSelector('text=Findest du den besseren Zug?'); await p.click2('d2f3'); await p.waitForSelector('text=war schon in der Partie der Fehler', { timeout: 15000 }); await p.click2('e5b2'); await p.waitForSelector('text=Geschafft, mit Umweg'); await p.waitForTimeout(800)
     let st = await stand(p); const k = Object.keys(st.mistakes).find((x) => x.endsWith('|Nf3')); ok(k && st.srs['fehler:' + k].lapses === 1, 'Wiederholungskarte'); eq(st.mistakes[k].count, 1, 'Zähler')
-    await p.evaluate((k) => { const s = JSON.parse(localStorage.rochade); s.srs = { ['fehler:' + k]: { ...s.srs['fehler:' + k], due: 1 } }; s.savedAt = Date.now() + 2e6; localStorage.rochade = JSON.stringify(s) }, k); await p.goto('about:blank'); await p.open('training'); await p.getByText('1 jetzt dran').waitFor(); await p.open('start'); await p.getByText(/^(1 fällig zur Wiederholung|Fällige Wiederholungen)$/).click(); await p.click2('e5b2'); await p.waitForSelector('text=Diesmal richtig'); await p.waitForTimeout(800)
+    await p.evaluate((k) => { const s = JSON.parse(localStorage.rochade); s.srs = { ['fehler:' + k]: { ...s.srs['fehler:' + k], due: 1 } }; s.savedAt = Date.now() + 2e6; localStorage.rochade = JSON.stringify(s) }, k); await p.goto('about:blank'); await p.open('training'); eq(await p.locator('.due a[href="#/fehler"] b').innerText(), '1', 'fällige Fehler'); await p.open('start'); await p.locator('main a[href="#/wiederholen"]').first().click(); await p.click2('e5b2'); await p.waitForSelector('text=Diesmal richtig'); await p.waitForTimeout(800)
     st = await stand(p); ok(st.srs['fehler:' + k].due > Date.now() + 8e7, 'nächste Wiederholung'); await p.getByText('In der Partie ansehen').click(); await p.waitForSelector('.gr-moves .mcard.v-' + st.mistakes[k].task.verdict); return p
   },
   async schwarz() { const p = await page(); await p.open('spielen/gegner'); await p.locator('.botgrid button', { hasText: 'Stockfish' }).click(); await p.locator('.seg button', { hasText: 'Schwarz' }).click(); await p.getByText('Partie starten').click(); await p.until(async () => (await p.fen()).split(' ')[1] === 'b', 'erster Zug'); return p },
@@ -246,7 +247,7 @@ const tests = {
     const p = await page(); await p.open('lernen'); await p.waitForSelector('.cat a'); const n = await p.locator('.cat a').count(); ok(n >= 20, 'zu wenige Lektionen')
     await p.locator('.cat a', { hasText: 'Verlorene Partien retten' }).click(); await p.getByRole('button', { name: 'Weiter' }).click(); await p.waitForSelector('text=Gib Dauerschach')
     await p.click2('h5h7').catch(() => 0); await p.click2('h5g5'); await p.waitForSelector('text=löst die Aufgabe nicht'); await p.click2('h5e8'); await p.board('4Q3/6pk'); await p.click2('e8h5'); await p.board('6k1/6p1/8/7Q'); await p.click2('h5e8'); await p.waitForSelector('text=Dreimalige'); await p.getByRole('button', { name: 'Weiter' }).click()
-    await p.waitForSelector('text=Patt-Trick'); await p.click2('b7g7'); await p.waitForSelector('text=patt, also remis'); await p.getByRole('button', { name: 'Weiter' }).click(); await p.waitForSelector('text=Remis verteidigen'); await p.click2('e8e7'); await p.until(async () => (await p.fen()).split(' ')[1] === 'b' && !(await p.fen()).startsWith('4k3'), 'Antwort der Engine'); return p
+    await p.waitForSelector('text=Patt-Trick'); await p.click2('b7g7'); await p.waitForSelector('text=patt, also remis'); await p.getByRole('button', { name: 'Weiter' }).click(); await p.waitForSelector('text=Halte mit Schwarz'); await p.board('4k3'); await p.click2('e8e7'); await p.until(async () => (await p.fen()).split(' ')[1] === 'b' && !(await p.fen()).startsWith('4k3'), 'Antwort der Engine'); return p
   },
   async taktik() {
     if (!has('puzzles')) return console.log('  übersprungen: keine Aufgabendatei'), page()
@@ -258,11 +259,11 @@ const tests = {
     }
     const so = (n) => p.waitForFunction((n) => document.querySelector('.sofar')?.innerText.startsWith(n + ' von '), n)
     await so(0); await solve(false); await p.waitForSelector('text=Richtig gelöst'); await so(1); ok((await p.locator('.sofar').innerText()).includes('insgesamt 1 von ' + d.puzzles.length.toLocaleString('de-DE')), 'Gesamtzahl'); await p.getByRole('button', { name: 'Nächste Aufgabe' }).click(); await p.waitForTimeout(100); await solve(true); await p.waitForSelector('text=Geschafft, mit Umweg'); await so(2); await p.getByRole('button', { name: 'Nächste Aufgabe' }).click(); await p.waitForSelector('text=Finde den besten Zug'); await p.waitForTimeout(700); await p.getByRole('button', { name: 'Hinweis' }).click(); await p.waitForSelector('.board .hint'); await p.getByRole('button', { name: 'Lösung' }).click(); await p.waitForSelector('text=So geht die Lösung'); await so(2)
-    await p.waitForTimeout(800); const s = (await stand(p)).puzzles; eq(s.solved, 1, 'gelöst'); eq(s.failed, 2, 'nicht gelöst'); eq(s.done.length, 2, 'einzeln gezählt'); await p.open('taktik'); await so(2)
+    await p.waitForTimeout(800); const s = (await stand(p)).puzzles; eq(s.solved, 1, 'gelöst'); eq(s.failed, 2, 'nicht gelöst'); eq(s.done.length, 2, 'einzeln gezählt'); await p.open('taktik'); await p.locator('.podium', { hasText: `2 von ${d.puzzles.length.toLocaleString('de-DE')} gelöst` }).waitFor()
     for (const [r, t] of [['endspiele/lucena', 'Endspielen'], ['meister/unsterbliche', 'Meisterpartien'], ['springer/stufe/1', 'Stufen'], ['taktik/tag', 'Taktikaufgaben']]) { await p.open(r); await p.locator('.sofar', { hasText: t }).waitFor() } return p
   },
   async speichern() {
-    const p = await page(false), pick = async (q, n) => { await q.open('design'); await q.getByRole('tab', { name: 'Brett' }).click(); if (n) await q.getByRole('button', { name: n, exact: true }).click() }, on = (q, n) => q.waitForSelector(`.pickers button[aria-pressed=true][aria-label="${n}"]`)
+    const p = await page(false), pick = async (q, n) => { await q.open('design'); await q.getByRole('tab', { name: 'Brett' }).click(); if (n) await q.getByRole('button', { name: n, exact: true }).click() }, on = (q, n) => q.waitForSelector(`.pick[aria-pressed=true][aria-label="${n}"]`)
     await pick(p, 'Nussbaum'); await p.getByRole('tab', { name: 'Anzeige' }).click(); await p.locator('.seg button', { hasText: 'Sf3' }).click(); await p.waitForTimeout(1200); await p.open('einstellungen'); await p.waitForSelector('text=%APPDATA%')
     const q = await page(false); await pick(q); await on(q, 'Nussbaum'); await q.open('einstellungen')
     const [dl] = await Promise.all([q.waitForEvent('download'), q.getByText('Sicherung speichern').click()]), f = await dl.path(); await pick(q, 'Moos'); await on(q, 'Moos'); await q.open('einstellungen'); await q.locator('input[accept=".json"]').setInputFiles(f); await q.locator('dialog').getByRole('button', { name: 'Sicherung laden' }).click(); await q.waitForSelector('text=Sicherung geladen'); await pick(q); await on(q, 'Nussbaum'); return q
@@ -386,7 +387,7 @@ const tests = {
     await p.getByRole('button', { name: 'Aufgeben' }).click(); await p.getByRole('button', { name: 'Partie aufgeben' }).click(); await p.waitForSelector('text=Wertung'); await p.waitForTimeout(700); const r = (await stand(p)).ratings.blitz; eq(r.games, 1, 'gewertet'); ok(r.value < 800, 'Wertung sinkt'); return p
   },
   async pfade() {
-    const p = await page(); await p.open('taktik'); await p.locator('.mode', { hasText: 'Gemischt' }).click(); await p.waitForSelector('text=Finde den besten Zug'); await p.getByRole('button', { name: 'Zurück', exact: true }).click(); await p.waitForSelector('.modes')
+    const p = await page(); await p.open('taktik'); await p.getByRole('button', { name: 'Aufgaben lösen' }).click(); await p.waitForSelector('text=Finde den besten Zug'); await p.getByRole('button', { name: 'Zurück', exact: true }).click(); await p.waitForSelector('.modes')
     const tag = async (x) => { await x.open('taktik/tag'); await x.waitForSelector('text=Finde den besten Zug'); await x.waitForTimeout(1500) }, q = await page(); await Promise.all([tag(p), tag(q)]); const f = await p.fen(); eq(place(await q.fen()), place(f), 'gleiches Tagesrätsel')
     await p.open('lernen'); const g = p.locator('.cat .rowx').nth(2), n = await g.locator('b').innerText(); await g.click(); await p.waitForSelector(`h1:text-is("${n}")`); return p
   },
@@ -445,7 +446,7 @@ const tests = {
   },
   async fortschritt() {
     const p = await page(); await p.open('fortschritt'); await p.locator('.cal-g i').first().waitFor(); ok(await p.locator('.cal-g i').count() >= 176, 'Kalender'); eq(await p.locator('.cal-g i.l0').count(), await p.locator('.cal-g i').count(), 'Ohne Training leer')
-    await p.locator('.seg').getByText('Training').click(); await p.waitForSelector('.statgrid >> text=Meisterpartien'); await p.waitForSelector('.rows >> text=Vorausdenken'); return p
+    await p.locator('.seg').getByText('Training').click(); await p.waitForSelector('.statgrid >> text=Meisterpartien'); await p.waitForSelector('main .filters >> text=Vorausdenken'); await p.locator('.seg').getByText('Partien').click(); await p.waitForSelector('main a[href="#/spielen"]'); return p
   },
   async praxis() {
     // Der ganze Test: Kurszug, eigener Fehler mit Korrektur, acht Züge bis zum Ergebnis, dann der Zugbaum.
@@ -551,31 +552,46 @@ const tests = {
       await x.open('partien'); await x.getByText('Lotte').first().waitFor(); if (x.errors.length) throw new Error(x.errors[0]); await x.close()
     })); return p
   },
+  async passt() {
+    // Am PC muss das Brett samt Leiste darunter ohne Scrollen ins Fenster passen, und nichts darf seitlich hinausragen.
+    const pages = ['analyse', 'taktik/zufall/auto', 'taktik/tag', 'lernen/rettung', 'endspiele/lucena', 'meister/unsterbliche', 'springer/stufe/3', 'einschaetzen', 'eroeffnungen/kurs/italian-game', 'eroeffnungen/kurs/italian-game/gemischt', 'eroeffnungen/explorer', 'eroeffnungen/praxis/italian-game', 'spielen']
+    for (const [width, height] of [[1360, 768], [1920, 1080]]) {
+      const p = await page(false, { width, height })
+      for (const u of pages) {
+        await p.open(u); if (u === 'einschaetzen') await p.getByRole('button', { name: /starten/ }).first().click(); await p.waitForSelector('main .board'); await p.waitForTimeout(250)
+        const m = await p.evaluate(() => { const b = [...document.querySelectorAll('main .board')].find((x) => x.offsetWidth > 250)?.getBoundingClientRect(), u = document.querySelector('main .under')?.getBoundingClientRect(), M = document.querySelector('main'); return { b: b?.bottom ?? 0, u: u?.bottom ?? 0, w: M.scrollWidth - M.clientWidth } })
+        ok(m.b < height - 4 && m.u < height + 2, `${u} ${width}x${height}: Brett endet bei ${Math.round(m.b)}, Leiste bei ${Math.round(m.u)}`); ok(m.w <= 1, `${u} ${width}x${height}: ragt seitlich hinaus`)
+      }
+      if (p.errors.length) throw new Error(p.errors[0]); if (width === 1920) return p; await p.close()
+    }
+  },
   async vollbild() {
     // Beim Spielen und Üben am Handy nur Brett und Knöpfe. Hinaus geht es immer, die Wahl bleibt gespeichert, am PC auf Knopfdruck.
     const seed = (p, l) => p.addInitScript((x) => { if (location.protocol !== 'about:' && !localStorage.rochade) localStorage.rochade = JSON.stringify({ v: 1, savedAt: Date.now(), games: [], live: x }) }, { id: 'v', moves: ['e2e4', 'e7e5'], color: 'w', level: 'l2', base: 300, inc: 0, clock: { w: 200, b: 200 }, mode: 'bot', ...l })
-    const fits = async (p, what) => { const v = p.viewportSize(), o = await p.evaluate(() => { const r = (e) => { const b = e.getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom] }, f = document.querySelector('.full'), seen = (e) => { const b = e.getBoundingClientRect(); return b.width > 0 && getComputedStyle(e).visibility !== 'hidden' }; return { full: r(f), board: r(f.querySelector('.board')), rest: [...f.querySelectorAll('.player, button:not(.board *)')].filter(seen).map((e) => [e.innerText || e.ariaLabel, r(e)]), tabs: [...document.querySelectorAll('.tabs, .side, .head')].filter(seen).length } })
+    const fits = async (p, what) => { const v = p.viewportSize(), o = await p.evaluate(() => { const r = (e) => { const b = e.getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom] }, f = document.querySelector('.vollbild'), seen = (e) => { const b = e.getBoundingClientRect(); return b.width > 0 && getComputedStyle(e).visibility !== 'hidden' }; return { full: r(f), board: r(f.querySelector('.board')), rest: [...f.querySelectorAll('.player, button:not(.board *)')].filter(seen).map((e) => [e.innerText || e.ariaLabel, r(e)]), tabs: [...document.querySelectorAll('.tabs, .side, .head')].filter(seen).length } })
       eq(o.full.map(Math.round).join(), [0, 0, v.width, v.height].join(), what + ': nicht bildschirmfüllend'); eq(o.tabs, 0, what + ': Menü sichtbar'); for (const [n, [l, t, r, b]] of [['Brett', o.board], ...o.rest]) { ok(l >= -1 && t >= -1 && r <= v.width + 1 && b <= v.height + 1, `${what}: ${n} ragt hinaus`); if (n !== 'Brett') ok(r <= o.board[0] + 1 || l >= o.board[2] - 1 || b <= o.board[1] + 1 || t >= o.board[3] - 1, `${what}: ${n} liegt auf dem Brett`) } return o.board[2] - o.board[0] }
     for (const [w, h] of [[390, 844], [375, 667], [320, 568], [844, 390], [667, 375]]) {
-      const p = await page(true, { width: w, height: h }); await seed(p, {}); await p.open('spielen'); await p.locator('.game.full').waitFor(); const size = await fits(p, `Partie ${w}x${h}`); ok(size >= Math.min(w, h) - (h < 600 && w < h ? 20 : 2), `${w}x${h}: Brett nur ${size}`)
+      const p = await page(true, { width: w, height: h }); await seed(p, {}); await p.open('spielen'); await p.locator('.game.vollbild').waitFor(); const size = await fits(p, `Partie ${w}x${h}`); ok(size >= Math.min(w, h) - (h < 600 && w < h ? 20 : 2), `${w}x${h}: Brett nur ${size}`)
       await p.click2('g1f3'); await p.until(async () => (await p.fen()).split(' ')[1] === 'w', 'Gegenzug', 25000)
       if (w === 390) {
-        await p.getByRole('button', { name: 'Optionen' }).click(); await p.getByRole('button', { name: 'Remis anbieten' }).click(); await p.locator('.full .bubble', { hasText: 'Remis' }).waitFor(); await fits(p, 'mit Antwort'); await p.locator('.full .bubble').waitFor({ state: 'detached', timeout: 7000 })
-        await p.getByRole('button', { name: 'Vollbild verlassen' }).click(); await p.locator('.game:not(.full)').waitFor(); await p.locator('.bubble').waitFor(); await p.waitForTimeout(800); await p.goto('about:blank'); await p.open('spielen'); await p.locator('.board').waitFor(); ok(!await p.locator('.full').count(), 'Wahl nicht gespeichert'); await p.getByRole('button', { name: 'Vollbild', exact: true }).first().click(); await p.locator('.game.full').waitFor()
+        await p.getByRole('button', { name: 'Optionen' }).click(); await p.getByRole('button', { name: 'Remis anbieten' }).click(); await p.locator('.vollbild .bubble', { hasText: 'Remis' }).waitFor(); await fits(p, 'mit Antwort'); await p.locator('.vollbild .bubble').waitFor({ state: 'detached', timeout: 7000 })
+        await p.getByRole('button', { name: 'Vollbild verlassen' }).click(); await p.locator('.game:not(.vollbild)').waitFor(); await p.locator('.bubble').waitFor(); await p.waitForTimeout(800); await p.goto('about:blank'); await p.open('spielen'); await p.locator('.board').waitFor(); ok(!await p.locator('.vollbild').count(), 'Wahl nicht gespeichert'); await p.getByRole('button', { name: 'Vollbild', exact: true }).first().click(); await p.locator('.game.vollbild').waitFor()
       }
-      await p.getByRole('button', { name: 'Aufgeben' }).click(); await p.getByRole('button', { name: 'Partie aufgeben' }).click(); await p.locator('dialog').getByRole('button', { name: 'Zurück zum Hauptmenü' }).click(); await p.waitForFunction(() => location.hash === '#/start'); ok(!await p.locator('.full').count(), 'Vollbild nach dem Ende')
-      await p.open('eroeffnungen/kurs/italian-game'); await p.getByRole('radio', { name: 'Üben' }).click(); await p.locator('.learn.full').waitFor(); await p.waitForSelector('.board.live'); await fits(p, `Üben ${w}x${h}`); await p.click2('a2a3'); await p.locator('.full .talk .lead').waitFor(); await fits(p, `Üben mit Hinweis ${w}x${h}`); await p.getByRole('button', { name: 'Zur Übersicht' }).click(); ok(!await p.locator('.full').count(), 'Übersicht'); await p.locator('.head .back').click(); if (p.errors.length) throw new Error(p.errors[0]); await p.close()
+      await p.getByRole('button', { name: 'Aufgeben' }).click(); await p.getByRole('button', { name: 'Partie aufgeben' }).click(); await p.locator('dialog').getByRole('button', { name: 'Zurück zum Hauptmenü' }).click(); await p.waitForFunction(() => location.hash === '#/start'); ok(!await p.locator('.vollbild').count(), 'Vollbild nach dem Ende')
+      await p.open('eroeffnungen/kurs/italian-game'); await p.getByRole('radio', { name: 'Üben' }).click(); await p.locator('.learn.vollbild').waitFor(); await p.waitForSelector('.board.live'); await fits(p, `Üben ${w}x${h}`); await p.click2('a2a3'); await p.locator('.vollbild .talk .lead').waitFor(); await fits(p, `Üben mit Hinweis ${w}x${h}`); await p.getByRole('button', { name: 'Zur Übersicht' }).click(); ok(!await p.locator('.vollbild').count(), 'Übersicht'); await p.locator('.head .back').click(); if (p.errors.length) throw new Error(p.errors[0]); await p.close()
     }
     // Blindschach: Eingabezeile und Ansage bleiben.
-    const b = await page(true, { width: 390, height: 844 }); await seed(b, { blind: 3 }); await b.open('spielen'); await b.locator('.game.full .entry').waitFor(); await b.locator('.full .bubble').waitFor(); await fits(b, 'Blindschach')
-    const p = await page(); await seed(p, {}); await p.open('spielen'); await p.locator('.board').waitFor(); ok(!await p.locator('.full').count(), 'am PC ungefragt'); await p.getByRole('button', { name: 'Optionen' }).click(); await p.locator('dialog').getByRole('button', { name: 'Vollbild' }).click(); await p.locator('.full').waitFor(); await p.waitForTimeout(400); await fits(p, 'PC'); await p.getByRole('button', { name: 'Vollbild verlassen' }).click(); ok(!await p.locator('.full').count(), 'PC: bleibt'); return p
+    const b = await page(true, { width: 390, height: 844 }); await seed(b, { blind: 3 }); await b.open('spielen'); await b.locator('.game.vollbild .entry').waitFor(); await b.locator('.vollbild .bubble').waitFor(); await fits(b, 'Blindschach')
+    // Quer dürfen sich Ansage, Eingabe und Namen nicht überdecken.
+    await b.setViewportSize({ width: 844, height: 390 }); await b.waitForTimeout(300); await fits(b, 'Blindschach quer'); const box = await b.locator('.vollbild :is(.player, .bubble, .entry)').evaluateAll((l) => l.map((e) => { const r = e.getBoundingClientRect(); return [r.top, r.bottom] }).sort((x, y) => x[0] - y[0])); eq(box.length, 4, 'linke Spalte'); box.slice(1).forEach((x, i) => ok(x[0] >= box[i][1] - 1, 'Blindschach quer: etwas überdeckt sich'))
+    const p = await page(); await seed(p, {}); await p.open('spielen'); await p.locator('.board').waitFor(); ok(!await p.locator('.vollbild').count(), 'am PC ungefragt'); await p.getByRole('button', { name: 'Optionen' }).click(); await p.locator('dialog').getByRole('button', { name: 'Vollbild' }).click(); await p.locator('.vollbild').waitFor(); await p.waitForTimeout(400); await fits(p, 'PC'); await p.getByRole('button', { name: 'Vollbild verlassen' }).click(); ok(!await p.locator('.vollbild').count(), 'PC: bleibt'); return p
   },
   async ampel() {
     // Grau neu, rot am Anfang, gelb mittendrin, grün mit Haken. Am Handy wird dabei wirklich gezogen, bis der Kurs geschafft ist.
     const p = await page(true, { width: 390, height: 844 }), card = () => p.locator('.ccard', { hasText: 'Ampelkurs' }), tone = async (t, x) => { await p.open('eroeffnungen'); await p.locator('.ccard').first().waitFor(); const c = await card().getAttribute('class'); eq(c, 'ccard ' + t, 'Ampel'); ok((await card().innerText()).includes(x), `Text „${x}“ fehlt: ${await card().innerText()}`) }
     await p.addInitScript(() => { if (location.protocol !== 'about:' && !localStorage.rochade) localStorage.rochade = JSON.stringify({ v: 1, savedAt: Date.now(), custom: ['pgn|w|Ampelkurs\n1. e4 e5 (1... c5 2. Nf3 d6) (1... e6 2. d4 d5) 2. Nf3 Nc6'] }) })
-    await tone('neu', 'Noch nicht angefangen'); await card().click(); await p.locator('.cstand').waitFor(); ok(!await p.locator('.full').count(), 'Kursseite sofort im Vollbild'); const n = await p.locator('.line-list button').count(); eq(n, 3, 'Varianten')
-    await p.waitForSelector('.board.live'); await p.click2('e2e4'); await p.locator('.learn.full .talk .mascot, .learn.full .talk svg').first().waitFor(); await tone('rot', '0 von 3 geschafft')
+    await tone('neu', 'Noch nicht angefangen'); await card().click(); await p.locator('.cstand').waitFor(); ok(!await p.locator('.vollbild').count(), 'Kursseite sofort im Vollbild'); const n = await p.locator('.line-list button').count(); eq(n, 3, 'Varianten')
+    await p.waitForSelector('.board.live'); await p.click2('e2e4'); await p.locator('.learn.vollbild .talk .mascot, .learn.vollbild .talk svg').first().waitFor(); await tone('rot', '0 von 3 geschafft')
     for (let i = 0; i < n; i++) {
       await card().click(); await p.locator('.line-list button').nth(i).click(); await p.locator('.topbar').getByRole('radio', { name: 'Üben' }).click();
       await p.until(async () => (await p.fen()).startsWith('rnbqkbnr/pppppppp/8/8/8/8') , 'Grundstellung'); await p.waitForSelector('.board.live'); await p.click2('e2e4'); await p.until(async () => (await p.fen()).split(' ')[1] === 'w' && (await p.fen()).split(' ')[5] === '2', 'Antwort')
@@ -583,13 +599,20 @@ const tests = {
     }
     eq(await card().locator('.okay').count(), 1, 'Haken'); await p.waitForTimeout(800); await p.goto('about:blank'); await tone('gruen', 'Geschafft'); return p
   },
+  async seiten() {
+    // Alle Bereiche mit gefülltem Stand und erreichtem Tagesziel: Menü, Überschrift und Zurück-Knopf bleiben sichtbar, nichts ragt seitlich hinaus.
+    const all = ['start', 'spielen', 'training', 'eroeffnungen', 'eroeffnungen/repertoire', 'eroeffnungen/alle', 'eroeffnungen/explorer', 'taktik', 'endspiele', 'lernen', 'meister', 'fehler', 'partien', 'fortschritt', 'design', 'einstellungen', 'analyse', 'pruefung', 'mehr']
+    const run = async (w, h, nav) => { const p = await page(true, { width: w, height: h }); await p.addInitScript((x) => { if (location.protocol !== 'about:' && !localStorage.rochade) localStorage.rochade = JSON.stringify(x) }, voll())
+      for (const r of all) { await p.open(r); await p.locator('main h1').first().waitFor(); await p.waitForTimeout(150); const o = await p.evaluate((nav) => { const seen = (e) => { const b = e?.getBoundingClientRect(); if (!b?.width || getComputedStyle(e).visibility === 'hidden') return false; const x = document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2); return !!x && (e.contains(x) || x.contains(e)) }; const m = document.querySelector('main'); return { nav: seen(document.querySelector(nav)), h1: seen(m.querySelector('h1')), wide: m.scrollWidth - m.clientWidth, body: document.documentElement.scrollWidth - innerWidth } }, nav)
+        ok(o.nav, `${r} ${w}: Menü verdeckt`); ok(o.h1, `${r} ${w}: Überschrift verdeckt`); ok(o.wide <= 1 && o.body <= 0, `${r} ${w}: ragt ${o.wide || o.body} Punkte hinaus`) }
+      return p }
+    const [p] = await Promise.all([run(1440, 900, '.side-list a'), run(390, 844, '.tabs a')]); return p
+  },
   async figuren() {
-    // Waagerechte Auswahl: Pfeile blättern bis zum Ende, jede Auswahl wirkt sofort auf dem Brett.
-    const p = await page(); await p.open('design'); const shelf = p.locator('.pickers .shelf-in'), left = () => shelf.evaluate((e) => e.scrollLeft)
-    ok(!await p.getByLabel('Figurensätze zurück').count(), 'Pfeil zurück am Anfang'); for (let i = 0; i < 8 && await p.getByLabel('Figurensätze weiter').count(); i++) { const x = await left(); await p.getByLabel('Figurensätze weiter').click(); await p.until(async () => (await left()) > x, 'Blättern'); await p.waitForTimeout(350) }
-    ok(!await p.getByLabel('Figurensätze weiter').count(), 'Ende erreicht'); const src = () => p.locator('.board .pc').first().evaluate((e) => e.style.backgroundImage), seen = new Set(), n = await p.locator('.pickers button[aria-pressed]').count()
-    for (let i = 0; i < n; i++) { await p.locator('.pickers button[aria-pressed]').nth(i).click(); seen.add(await src()) } eq(seen.size, n, 'Figurensätze auf dem Brett')
-    await p.getByRole('tab', { name: 'Brett' }).click(); const look = new Set(), b = await p.locator('.pickers button[aria-pressed]').count(); for (let i = 0; i < b; i++) { await p.locator('.pickers button[aria-pressed]').nth(i).click(); look.add(await p.locator('.board').first().getAttribute('style')) } eq(look.size, b, 'Bretter'); ok(b >= 10, 'zu wenige Bretter'); return p
+    // Jede Auswahl wirkt sofort auf dem Brett, kein Satz und kein Brett sieht aus wie ein anderes, alle Bilder laden wirklich.
+    const p = await page(), miss = []; p.on('response', (r) => { if (/pieces|boards/.test(r.url()) && !r.ok()) miss.push(r.url()) }); await p.open('design'); const pick = p.locator('.pick'), src = () => p.locator('.board .pc > i').first().evaluate((e) => e.style.backgroundImage), seen = new Set(), n = await pick.count()
+    ok(n >= 19, 'zu wenige Figurensätze'); for (let i = 0; i < n; i++) { await pick.nth(i).click(); eq(await pick.nth(i).getAttribute('aria-pressed'), 'true', 'Auswahl sichtbar'); seen.add(await src()) } eq(seen.size, n, 'Figurensätze auf dem Brett'); eq(await p.locator('.gal[aria-label="3D"] .pick').count(), 4, '3D-Sätze bleiben wählbar')
+    await p.getByRole('tab', { name: 'Brett' }).click(); const look = new Set(), b = await pick.count(); for (let i = 0; i < b; i++) { await pick.nth(i).click(); look.add(await p.locator('.board').first().getAttribute('style')) } eq(look.size, b, 'Bretter'); ok(b >= 13, 'zu wenige Bretter'); eq(miss.length, 0, 'fehlende Bilder'); return p
   },
   async tempo() { const p = await page(); const t = Date.now(); await p.open('start'); await p.waitForSelector('.shelf .tile'); const first = Date.now() - t; await p.open('analyse'); await p.waitForSelector('.pv'); const m = await p.evaluate(async () => { const m = await performance.measureUserAgentSpecificMemory?.().catch(() => null); return m ? m.bytes / 1048576 : null }); console.log(`  Start ${first} ms, Speicher ${m?.toFixed(0) ?? '?'} MB`); ok(first < 3000, 'Start zu langsam'); return p },
 }

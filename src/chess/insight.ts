@@ -44,7 +44,15 @@ function threatened(r: MoveReview, l: Lesson) {
 }
 
 /** Die drei Fragen: Was war gut, was war falsch, was üben? */
+const known = new WeakMap<GameReview, Map<string, Insight>>(), keyOf = (me: Color | undefined, level: Level) => (me ?? '') + level
+/** Liegt die Auswertung schon vor? Sie spielt jede Stellung mehrfach durch und dauert am Handy spürbar. */
+export const hasInsight = (rev: GameReview, me: Color | undefined, level: Level) => !!known.get(rev)?.has(keyOf(me, level))
 export function insight(rev: GameReview, me: Color | undefined, level: Level): Insight {
+  const all = known.get(rev) ?? new Map<string, Insight>(), k = keyOf(me, level), hit = all.get(k); if (hit) return hit
+  const made = build(rev, me, level); known.set(rev, all.set(k, made)); return made
+}
+
+function build(rev: GameReview, me: Color | undefined, level: Level): Insight {
   const lessons = rev.moves.map((r, i) => teach(r, { me, level, prev: rev.moves[i - 1] })), mine = (r: MoveReview) => !me || r.mover === me
   const own = rev.moves.filter(mine), at = (r: MoveReview): Moment => ({ r, lesson: lessons[r.ply] })
   const enough = me ? (Object.entries(rev.phases[me]) as [Phase, number | null][]).filter((x): x is [Phase, number] => x[1] !== null && own.filter((r) => phaseAt(r) === x[0]).length >= 3).sort((a, b) => b[1] - a[1]) : []

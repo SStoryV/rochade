@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Crosshair, Play, RotateCcw } from 'lucide-react'
+import { Crosshair, Play, RotateCcw } from '../components/icons.tsx'
 import { Head, Seg } from '../components/common.tsx'
 import { Stat } from '../components/ui.tsx'
 import { START_FEN } from '../chess/tree.ts'

@@ -95,9 +95,15 @@ Benötigt Node.js 22 oder neuer und Go 1.24 oder neuer.
 
 ## Figuren, Bretter und Geräusche
 
-Der Standardsatz „Rochade“ ist flach mit dunkler Kontur (`scripts/build-pieces.mjs`). Der Satz „Staunton Holz“ und die Holzbretter sind eigene 3D-Modelle und berechnete Maserungen (`scripts/staunton/scene.js`, erzeugt mit `scripts/build-staunton.mjs`). Alle übrigen Sätze und Bretter bleiben unter „Design und Töne“ wählbar. Dort lassen sich auch alle 17 Ereignistöne einzeln anhören.
+Alle Figuren und Bretter sind selbst gemacht oder frei lizenziert und unter „Design und Töne“ wählbar.
 
-Die Geräusche sind Holzschläge aus freien Klangbibliotheken. Quellen und Lizenzen stehen in `scripts/klang/HERKUNFT.md`. `python3 scripts/build-sounds.py` (braucht ffmpeg und numpy) baut daraus `public/sounds/holz.wav` mit neun Fassungen für den Zug und sechs für das Schlagen. Die App spielt nie zweimal dieselbe Fassung hintereinander. Für den normalen Bau ist das Skript nicht nötig, das Ergebnis liegt bei.
+- **2D mit Material** (Metall, Gold, Roségold, Holz, Glas, Neon): eigene Silhouetten, deren Oberfläche `scripts/figuren/flach.py` berechnet. „Metall“ ist der Standard.
+- **2D gezeichnet:** der frühere Standard „Rochade“ (`scripts/build-pieces.mjs`) und die freien Sätze.
+- **3D** (Klub, Staunton, Messing, Marmor), dazu die Bretter aus Holz und Stein und die Bilder auf den Seiten: eigene Modelle in Blender (`scripts/figuren/raum/`).
+
+Für den normalen Bau sind diese Skripte nicht nötig, die fertigen Bilder liegen bei. App-Symbol: `node scripts/build-icon.mjs`, Symbole in der Oberfläche: `node scripts/build-icons.mjs`.
+
+Alle 17 Ereignistöne lassen sich unter „Design und Töne“ einzeln anhören. Die Geräusche sind Holzschläge aus freien Klangbibliotheken. Quellen und Lizenzen stehen in `scripts/klang/HERKUNFT.md`. `python3 scripts/build-sounds.py` (braucht ffmpeg und numpy) baut daraus `public/sounds/holz.wav` mit neun Fassungen für den Zug und sechs für das Schlagen. Die App spielt nie zweimal dieselbe Fassung hintereinander. Für den normalen Bau ist das Skript nicht nötig, das Ergebnis liegt bei.
 
 ## Eröffnungstrainer
 

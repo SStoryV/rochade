@@ -64,10 +64,12 @@ export interface State {
   backup: number
 }
 
+/** Nummer des Aussehens. Wer nie etwas daran geändert hat, bekommt mit einer neuen Nummer die neuen Voreinstellungen. */
+const LOOK = 3
 const cores = typeof navigator === 'undefined' ? 4 : navigator.hardwareConcurrency || 4
 export const fresh = (): State => ({
   v: 1, savedAt: 0,
-  settings: { theme: 'dark', board: 'himmel', pieces: 'rochade', bg: 'kohle', tones: 'holz', look: 2, notation: 'figurine', sound: true, coords: true, legal: true, animation: true, threads: Math.max(1, Math.min(6, Math.floor(cores / 2))), hash: 128, lines: 3, volume: 80, menu: true, lift: true, full: {}, goal: 20, guide: true, speak: false },
+  settings: { theme: 'dark', board: 'walnuss', pieces: 'metall', bg: 'klub', tones: 'holz', look: LOOK, notation: 'figurine', sound: true, coords: true, legal: true, animation: true, threads: Math.max(1, Math.min(6, Math.floor(cores / 2))), hash: 128, lines: 3, volume: 80, menu: true, lift: true, full: {}, goal: 20, guide: true, speak: false },
   srs: {}, lines: {}, puzzles: { rating: 1000, solved: 0, failed: 0, streak: 0, best: 0, themes: {}, recent: [], done: [] },
   mistakes: {}, lessons: {}, time: {}, games: [], live: null, custom: [], daily: {}, time_control: '5+0', days: {}, trend: {}, plan: null, runs: {}, endgames: {}, masters: {}, studies: [], repertoire: [], cards: {}, stages: {}, blind: {}, checks: {}, backup: 0,
   ratings: { bullet: { value: 800, games: 0 }, blitz: { value: 800, games: 0 }, schnell: { value: 800, games: 0 }, frei: { value: 800, games: 0 } },
@@ -77,8 +79,9 @@ export const fresh = (): State => ({
 export function hydrate(raw: unknown): State | null {
   if (!raw || typeof raw !== 'object' || (raw as State).v !== 1) return null
   const r = raw as State, f = fresh(), obj = <T,>(x: T, d: T): T => (x && typeof x === 'object' && !Array.isArray(x) ? x : d)
-  // Stände aus der ersten Fassung wechseln einmalig auf das neue Aussehen.
-  const old = (r.settings?.look ?? 0) < 2 ? { theme: f.settings.theme, board: f.settings.board, pieces: f.settings.pieces, look: 2 } : {}
+  // Stände aus der ersten Fassung wechseln einmalig auf das neue Aussehen. Aus der zweiten nur, was noch auf der alten Voreinstellung steht: Eine eigene Wahl bleibt.
+  const v = r.settings?.look ?? 0, w = r.settings, d = f.settings, plain = v === 2 && w.board === 'himmel' && w.pieces === 'rochade'
+  const old = v >= LOOK ? {} : { look: LOOK, ...(v < 2 && { theme: d.theme }), ...((v < 2 || plain) && { board: d.board, pieces: d.pieces }), ...((v < 2 || !w.bg || w.bg === 'kohle') && { bg: d.bg }) }
   return {
     ...f, savedAt: Number(r.savedAt) || 0, settings: { ...f.settings, ...obj(r.settings, f.settings), ...old }, ratings: { ...f.ratings, ...obj(r.ratings, f.ratings) }, daily: obj(r.daily, {}), time_control: r.time_control ?? f.time_control, srs: obj(r.srs, {}), lines: obj(r.lines, {}),
     puzzles: { ...f.puzzles, ...obj(r.puzzles, f.puzzles), done: solvedBefore(r) }, mistakes: obj(r.mistakes, {}), lessons: obj(r.lessons, {}), time: obj(r.time, {}),
@@ -171,8 +174,11 @@ if (typeof window !== 'undefined') {
   window.addEventListener('storage', () => { if (!timer && pageSavedAt() > state.savedAt) void readLocal().then((x) => { if (x.state && !timer && x.state.savedAt > state.savedAt) { state = x.state; emit() } }) })
 }
 
+/** Ein einzelner Wert aus dem Spielstand. Die Ansicht zeichnet sich nur neu, wenn sich genau dieser Wert ändert. Nur für Texte, Zahlen und Schalter gedacht. */
+export const usePick = <T extends string | number | boolean>(f: (s: State) => T): T => useSyncExternalStore(listen, () => f(get()))
+const listen = (f: () => void) => { subs.add(f); return () => { subs.delete(f) } }
 export function useStore(): State {
-  useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f) }, () => version)
+  useSyncExternalStore(listen, () => version)
   return state
 }
 

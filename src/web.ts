@@ -2,14 +2,18 @@
 export const WEB = import.meta.env?.MODE === 'web'
 export const asset = (path: string) => (WEB ? './' : '/') + path
 
-let pieces: Record<string, string> = {}
-/** Alle Figurensätze liegen dort in einer Datei, damit das Brett nie halb geladen erscheint. */
-export async function loadPieces() {
-  if (!WEB) return
-  const all = await (await fetch(asset('pieces.json'))).json() as Record<string, string>
-  pieces = Object.fromEntries(Object.entries(all).map(([k, svg]) => [k, URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }))]))
+/** Gerenderte Sätze sind Bilder, gezeichnete sind SVG. */
+const RENDERED = ['metall', 'gold', 'rosegold', 'furnier', 'glas', 'neon', 'klub', 'staunton', 'messing', 'marmor'], CODES = ['w', 'b'].flatMap((c) => [...'KQRBNP'].map((k) => c + k))
+let drawn: Record<string, string> = {}, loading: Promise<void> | undefined
+/** Die gezeichneten Sätze liegen dort in einer Datei. Gebraucht wird sie am Start nur, wenn einer davon gewählt ist. */
+export const loadDrawn = () => (loading ??= !WEB ? Promise.resolve() : fetch(asset('pieces.json')).then((r) => r.json()).then((all: Record<string, string>) => { drawn = Object.fromEntries(Object.entries(all).map(([k, svg]) => [k, URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }))])) }).catch(() => { loading = undefined }))
+const fileOf = (set: string, code: string) => drawn[`${set}/${code}`] ?? asset(`pieces/${set}/${code}.${RENDERED.includes(set) ? 'webp' : 'svg'}`)
+export const pieceUrl = (set: string, code: string) => `url(${fileOf(set, code)})`
+/** Lädt Figuren und Brett, bevor sie gebraucht werden. So erscheint das Brett nie halb. Nach kurzer Zeit geht es auch ohne weiter. */
+export async function preload(set: string, ...urls: string[]) {
+  const all = (async () => { if (!RENDERED.includes(set)) await loadDrawn(); await Promise.all([...CODES.map((c) => fileOf(set, c)), ...urls].map((u) => { const i = new Image(); i.src = u; return i.decode().catch(() => {}) })) })()
+  await Promise.race([all, new Promise((r) => setTimeout(r, 2500))])
 }
-export const pieceUrl = (set: string, code: string) => `url(${pieces[`${set}/${code}`] ?? asset(`pieces/${set}/${code}.svg`)})`
 
 interface Snap { id: string; data(): Record<string, unknown> | undefined }
 interface Col { doc(id: string): { set(d: Record<string, unknown>): Promise<void> }; onSnapshot(f: (s: { docs: Snap[]; metadata: { fromCache: boolean } }) => void, e: (x: unknown) => void): () => void }

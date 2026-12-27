@@ -35,6 +35,9 @@ export interface Course {
   custom?: boolean
 }
 
+/** Kurstitel ohne den Zusatz in Klammern: „Italienische Partie (Italian Game)“ wird „Italienische Partie“. */
+export const titleOf = (c: Pick<Course, 'title'>) => c.title.replace(/ \([^)]*\)$/, '')
+
 /** Stellungsschlüssel ohne Zugzähler, damit Zugumstellungen zusammenfallen. */
 export const epd = (fen: string) => fen.split(' ').slice(0, 4).join(' ')
 

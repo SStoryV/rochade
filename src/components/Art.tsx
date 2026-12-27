@@ -1,5 +1,13 @@
 import type { ReactNode } from 'react'
 import type { Look } from '../content/bots.ts'
+import { useStore } from '../state/store.ts'
+import { asset, pieceUrl } from '../web.ts'
+
+export type SceneName = 'rochade' | 'taktik' | 'eroeffnung' | 'endspiel' | 'lernen' | 'meister' | 'fehler' | 'remis' | 'sieg' | 'niederlage' | 'reihe' | 'blind' | 'springer' | 'partie' | 'aufgabe' | 'analyse' | 'karten'
+/** Gerenderte Figurengruppe auf durchsichtigem Grund. Schmuck, deshalb ohne Beschreibung. */
+export const Scene = ({ name, className = '' }: { name: SceneName; className?: string }) => <img className={'art ' + className} src={asset(`art/${name}.webp`)} alt="" decoding="async" />
+/** Ladeanzeige: Der Springer umrundet ein kleines Brett. Sie erscheint erst nach einem Moment, damit schnelle Wechsel nicht flackern. */
+export const Wait = ({ text }: { text?: string }) => <div className="wait" role="status"><div><i style={{ backgroundImage: pieceUrl(useStore().settings.pieces, 'wN') }} /></div>{text ?? <span className="sr">Wird geladen</span>}</div>
 
 /** Turmi, das Maskottchen: ein kleiner Turm mit Gesicht. */
 export function Mascot({ mood = 'froh', size = 84 }: { mood?: 'froh' | 'denkt' | 'oh'; size?: number }) {

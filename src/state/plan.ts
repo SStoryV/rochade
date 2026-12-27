@@ -1,3 +1,4 @@
+import { titleOf } from '../chess/course.ts'
 import { LESSONS } from '../content/lessons.ts'
 import { MASTERS } from '../content/masters.ts'
 import { ENDGAMES } from '../content/endgames.ts'
@@ -34,7 +35,7 @@ export function makePlan(s: State, now = new Date()): PlanItem[] {
   add(w && w.rate < 0.7 ? { kind: 'aufgaben', title: `Taktik: ${w.t.title}`, why: `Hier löst du ${Math.round(w.rate * 100)} % richtig. Das ist gerade dein schwächstes Motiv.`, href: `taktik/${w.t.id}/auto`, need, min: need }
     : { kind: 'aufgaben', title: 'Gemischte Taktik', why: 'Passt sich deiner Wertung an. Du weißt vorher nicht, welches Motiv kommt.', href: 'taktik/zufall/auto', need, min: need })
   const n = nextLine(s)
-  if (left >= 3) add(n ? { kind: 'varianten', title: n.course.title.replace(/ \(.*/, ''), why: `${n.mine ? 'Aus deinem Repertoire' : 'Schon begonnen'}: als Nächstes „${n.line.name}“ prüfen.`, href: `eroeffnungen/kurs/${n.course.id}/${n.line.id}`, need: 1, min: 3 }
+  if (left >= 3) add(n ? { kind: 'varianten', title: titleOf(n.course), why: `${n.mine ? 'Aus deinem Repertoire' : 'Schon begonnen'}: als Nächstes „${n.line.name}“ prüfen.`, href: `eroeffnungen/kurs/${n.course.id}/${n.line.id}`, need: 1, min: 3 }
     : { kind: 'varianten', title: 'Eine Eröffnung wählen', why: 'Mit einem kleinen Repertoire kennst du deine ersten Züge immer.', href: 'eroeffnungen', need: 1, min: 4 })
   const lesson = LESSONS.find((l) => !s.lessons[l.id]?.finished), eg = ENDGAMES.find((e) => !s.endgames[e.id]?.wins)
   const recent = s.games.some((g) => now.getTime() - g.date < 2 * 864e5), rest: PlanItem[] = [

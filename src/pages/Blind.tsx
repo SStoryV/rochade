@@ -1,16 +1,16 @@
 import { useEffect, useState } from 'react'
-import { ArrowRight, Brain, Eye, Play, RotateCcw } from 'lucide-react'
+import { ArrowRight, Brain, Eye, Play, RotateCcw } from '../components/icons.tsx'
 import { Board } from '../components/Board.tsx'
 import { Head, Seg } from '../components/common.tsx'
 import { Portrait } from '../components/Art.tsx'
-import { Section, Stat, Switch } from '../components/ui.tsx'
+import { Podium, Row, Section, Stat, Switch } from '../components/ui.tsx'
 import { BLIND, boardFen, memoryBoard, pieceName, type Spot } from '../chess/blind.ts'
 import { BOTS, botOf, levelOf } from '../content/bots.ts'
 import { startGame, TimeButton } from './Play.tsx'
 import { unlockSpeech } from '../sound/speech.ts'
 import { count, noteRun, update, useStore, type Blind as Level } from '../state/store.ts'
 import { pieceUrl } from '../web.ts'
-import { plural, sound, toTop, useKeys, useTraining, playClock } from '../ui.ts'
+import { boardStyle, plural, sound, toTop, useKeys, useTraining, playClock } from '../ui.ts'
 
 export default function Blind({ route }: { route: string[] }) {
   useTraining('spielen')
@@ -20,16 +20,23 @@ export default function Blind({ route }: { route: string[] }) {
 function Overview() {
   const s = useStore(), games = [1, 2, 3].map((k) => s.blind[k as Level]), next = ([1, 2, 3] as Level[]).find((k) => !s.blind[k]?.wins) ?? 3, [lv, setLv] = useState<Level>(next), [bot, setBot] = useState('l1'), [col, setCol] = useState<'w' | 'b' | 'r'>('w'), b = botOf(bot), mem = s.runs.merken
   const start = () => { if (s.settings.speak) unlockSpeech(); startGame({ level: bot, color: col, time: s.time_control, blind: lv }) }
-  return <><Head title="Blindschach" text="Die Stellung im Kopf behalten" /><div className="setup blind-s">
-    <div className="stack"><div className="blinds">{([1, 2, 3] as Level[]).map((k) => { const g = games[k - 1]; return <button key={k} aria-pressed={lv === k} className={'mode' + (lv === k ? ' on' : '')} onClick={() => setLv(k)}><b>{k}. {BLIND[k].title}</b><small>{BLIND[k].text}</small><span className="tag">{g ? `${plural(g.games, 'Partie', 'Partien')}, ${plural(g.wins, 'Sieg', 'Siege')}, ${(g.peeks / g.games).toFixed(1).replace('.', ',')} Blicke je Partie` : 'Noch nicht gespielt'}</span></button> })}</div>
-      <Section title="Vorübungen" text="Kurz und ohne Gegner"><div className="rows-card grid"><a className="rowx" href="#/blind/merken"><span className="glyph"><Eye size={20} /></span><span className="row-t"><b>Stellung merken</b><small>Kurz ansehen, dann aus dem Kopf aufbauen</small></span><span className="tag">{mem?.best ? `Rekord ${mem.best} Figuren` : 'Noch kein Lauf'}</span></a><a className="rowx" href="#/taktik/voraus"><span className="glyph"><Brain size={20} /></span><span className="row-t"><b>Vorausdenken</b><small>Züge im Kopf spielen und den besten finden</small></span><span className="tag">{s.runs.voraus?.best ? `Rekord ${s.runs.voraus.best}` : 'Noch kein Lauf'}</span></a></div></Section></div>
-    <section className="panel" aria-label="Blindpartie einrichten"><div className="foe"><Portrait look={b.look} size={64} /><div><b>{b.name}<em>{levelOf(bot).kind === 'soft' ? 'ca. ' : ''}{levelOf(bot).elo}</em></b><small>{b.text}</small></div></div>
+  const all = games.reduce((a, g) => a + (g?.games ?? 0), 0), won = games.reduce((a, g) => a + (g?.wins ?? 0), 0)
+  return <><Head title="Blindschach" text="Die Stellung im Kopf behalten" />
+    <Podium hue="endspiele" art="blind" title="Spielen, ohne zu sehen" text="Beginne mit verdeckten Gegnerfiguren und steigere dich bis zum leeren Brett. Fünf kurze Blicke je Partie sind frei." stats={<><Stat label="Partien" value={all} /><Stat label="Siege" value={won} /><Stat label="Gemerkt" value={mem?.best ? plural(mem.best, 'Figur', 'Figuren') : '–'} /></>} />
+    <div className="with-side"><div className="stack wide-g"><Section title="Wie viel siehst du?"><div className="blinds">{([1, 2, 3] as Level[]).map((k) => { const g = games[k - 1]; return <button key={k} aria-pressed={lv === k} className={'mode' + (lv === k ? ' on' : '')} onClick={() => setLv(k)}><Sight k={k} /><b>{k}. {BLIND[k].title}</b><small>{BLIND[k].text}</small><span className="tag">{g ? `${plural(g.games, 'Partie', 'Partien')}, ${plural(g.wins, 'Sieg', 'Siege')}, ${(g.peeks / g.games).toFixed(1).replace('.', ',')} Blicke je Partie` : 'Noch nicht gespielt'}</span></button> })}</div></Section>
+      <Section title="Vorübungen" text="Kurz und ohne Gegner"><div className="rows-card grid"><Row icon={Eye} hue="endspiele" title="Stellung merken" text="Kurz ansehen, dann aus dem Kopf aufbauen" href="blind/merken"><span className="tag">{mem?.best ? `Rekord ${mem.best} Figuren` : 'Noch kein Lauf'}</span></Row><Row icon={Brain} hue="taktik" title="Vorausdenken" text="Züge im Kopf spielen und den besten finden" href="taktik/voraus"><span className="tag">{s.runs.voraus?.best ? `Rekord ${s.runs.voraus.best}` : 'Noch kein Lauf'}</span></Row></div></Section></div>
+    <section className="panel setup" aria-label="Blindpartie einrichten"><div className="foe"><Portrait look={b.look} size={64} /><div><b>{b.name}<em>{levelOf(bot).kind === 'soft' ? 'ca. ' : ''}{levelOf(bot).elo}</em></b><small>{b.text}</small></div></div>
       <label className="field"><span>Gegner</span><select aria-label="Gegner" value={bot} onChange={(e) => setBot(e.target.value)}>{BOTS.map((x) => <option key={x.level} value={x.level}>{x.name}, {levelOf(x.level).elo}</option>)}</select></label>
       <div className="field"><span>Deine Farbe</span><Seg label="Farbe" value={col} onChange={setCol} items={[{ id: 'w', title: 'Weiß' }, { id: 'r', title: 'Zufall' }, { id: 'b', title: 'Schwarz' }]} /></div>
       <div className="field"><span>Bedenkzeit</span><TimeButton /></div>
       <Switch title="Züge vorlesen" text="Eine Stimme sagt die Züge des Gegners an" on={s.settings.speak} onChange={(v) => { if (v) unlockSpeech(); update((x) => { x.settings.speak = v }) }} />
       <button className="btn main cta" onClick={start}><Play size={18} />Blindpartie starten</button>
-      <p className="muted small">Du ziehst durch Antippen von Start- und Zielfeld oder tippst den Zug ein. Fünf kurze Blicke auf das Brett sind je Partie frei.</p></section></div></>
+      <p className="muted small">Du ziehst durch Antippen von Start- und Zielfeld oder tippst den Zug ein.</p></section></div></>
+}
+/** Zeigt je Stufe, was vom Brett zu sehen ist: eigene Figuren, nur Steine, nichts. */
+function Sight({ k }: { k: Level }) {
+  const st = useStore().settings
+  return <span className="sight" style={boardStyle(st.board, true)} aria-hidden="true">{['bR', 'bN', 'bB', 'bQ', 'wR', 'wN', 'wB', 'wQ'].map((c) => <i key={c} className={k === 2 ? 'disc ' + c[0] : ''} style={k === 1 && c[0] === 'w' ? { backgroundImage: pieceUrl(st.pieces, c) } : undefined} />)}</span>
 }
 
 const FROM = 3, LOOK = (n: number) => 3 + n

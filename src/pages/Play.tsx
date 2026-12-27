@@ -1,23 +1,27 @@
+import { titleOf } from '../chess/course.ts'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ChevronDown, Eye, EyeOff, Flag, FlipVertical2, GraduationCap, Handshake, House, Lightbulb, Maximize2, Menu, Minimize2, Paintbrush, RotateCcw, Speech, Undo2, Volume2 } from 'lucide-react'
+import { ChevronDown, Eye, EyeOff, Flag, FlipVertical2, GraduationCap, Handshake, House, Keyboard, Lightbulb, Maximize2, Menu, Minimize2, Paintbrush, RotateCcw, Speech, Undo2, Volume2 } from '../components/icons.tsx'
 import { Chess, validateFen } from 'chess.js'
 import { Mini } from '../components/Mini.tsx'
 import { Board, type Arrow, type BoardMove } from '../components/Board.tsx'
 import { Dialog, Head, MoveList, Nav, San, Seg, Txt } from '../components/common.tsx'
-import { Bubble, Mascot, Portrait } from '../components/Art.tsx'
+import { Bubble, Mascot, Portrait, Scene } from '../components/Art.tsx'
 import { Ic } from '../components/Tiles.tsx'
 import { ask } from '../components/Ask.tsx'
 import { BOTS, botOf, levelOf, line, recommend } from '../content/bots.ts'
 import { engine } from '../chess/engine.ts'
 import { advise } from '../chess/coach.ts'
+import { materialOf } from '../chess/material.ts'
+import { pieceUrl } from '../web.ts'
 import { moveNo } from '../chess/san.ts'
 import { canMate, endOf, replay, START_FEN, type EndReason } from '../chess/tree.ts'
 import { BLIND, PEEKS, readMove, spoken } from '../chess/blind.ts'
 import { speak, unlockSpeech } from '../sound/speech.ts'
 import { categoryOf, eloAfter } from '../state/rank.ts'
 import { count, get, noteRating, update, updateNow, blindOf, useStore, type Blind, type LiveGame, type Mode } from '../state/store.ts'
-import { courses, germanOf, openingAt, useData, type Eco } from '../data.ts'
-import { GameList, REASON } from '../components/GameList.tsx'
+import { courses, openingAt, useData, type Eco } from '../data.ts'
+import { germanName } from '../chess/names.ts'
+import { GameList, outcome, REASON } from '../components/GameList.tsx'
 import { useFull } from '../fullscreen.ts'
 import { go, moveSound, plural, sound, useTraining } from '../ui.ts'
 import type { MoveReview } from '../chess/review.ts'
@@ -44,7 +48,7 @@ export default function Play({ route }: { route: string[] }) {
   useTraining('spielen')
   const s = useStore()
   // Eine beendete Partie bleibt nur sichtbar, bis man die Seite verlässt.
-  useEffect(() => () => { const x = get(); if (x.live && x.games.some((g) => g.id === x.live!.id)) update((y) => { y.live = null }) }, [])
+  useEffect(() => () => { const x = get(); if (x.live && x.games.some((g) => g.id === x.live!.id)) updateNow((y) => { y.live = null }) }, [])
   return s.live ? <Game key={s.live.id} live={s.live} /> : <Setup first={route[1]} opening={route[1] === 'eroeffnung' ? route[2] : undefined} lineId={route[3]} fen={route[1] === 'stellung' ? route.slice(2).join('/') : undefined} />
 }
 
@@ -64,20 +68,29 @@ function Setup({ first, opening, lineId, fen: given }: { first?: string; opening
   const [blind, setBlind] = useState<Blind | 0>(0), ln = course?.lines.find((l) => l.id === lid) ?? course?.lines[0], bot = botOf(lv), l = levelOf(lv), two = mode === 'zwei', plies = ln ? Math.min(ln.sans.length, 12) : 0
   const start = () => startGame({ level: lv, color: two ? 'w' : course ? course.side : col, time: s.time_control, mode: mode === 'gegner' ? 'bot' : mode, moves: fen ? undefined : ln?.ucis.slice(0, plies), fen, blind: two ? 0 : blind })
   const shown = fen ?? (course && ln ? ln.fens[plies] : START_FEN), flip = !two && (course ? course.side : col) === 'b', lastUci = !fen && course && ln ? ln.ucis[plies - 1] : undefined
+  const met = s.games.filter((g) => g.level === lv && (g.mode === 'bot' || g.mode === 'trainer')), won = met.filter((g) => outcome(g) === 'sieg').length, drawn = met.filter((g) => outcome(g) === 'remis').length, elo = (x: typeof l) => (x.kind === 'full' ? 'Maximum' : `${x.kind === 'soft' ? 'ca. ' : ''}${x.elo}`)
   return <><Head title="Spielen" text={mode === 'gegner' && (fen || course) ? 'Partie ab einer festgelegten Stellung, ohne Wertung.' : MODE_TEXT[mode]}><Seg label="Spielart" value={mode} onChange={setMode} items={MODES.map((x) => ({ ...x }))} /></Head><div className="play-grid setup">
-    <div className="board-col wide-n" aria-hidden="true"><Board fen={shown} flip={flip} last={lastUci} /><div className="under"><span className="turn"><i className={shown.split(' ')[1]} />{fen ? 'Eigene Stellung' : course && ln ? `${course.title.replace(/ \(.*/, '')}: ${ln.name}` : 'Grundstellung'}</span></div></div>
-    <section className="panel" aria-label="Partie einrichten">
-      {two ? <div className="duo-p"><Portrait look={BOTS[0].look} size={64} /><Portrait look={BOTS[1].look} size={64} /><p>Weiß beginnt. Das Brett dreht sich nicht von selbst, du kannst es unter Optionen drehen.</p></div> : <>
-        <div className="botgrid">{BOTS.map((b) => { const x = levelOf(b.level); return <button key={b.level} aria-pressed={lv === b.level} className={lv === b.level ? 'on' : ''} onClick={() => setLv(b.level)}><Portrait look={b.look} size={56} /><b>{b.name}</b><small>{x.kind === 'full' ? 'Maximum' : `${x.kind === 'soft' ? 'ca. ' : ''}${x.elo}`}</small></button> })}</div>
-        <div className="foe-t"><p><b>{bot.name}</b>{rec.level === lv && <em className="tag good">Passt zu dir</em>}</p><small>{bot.text}{l.kind === 'soft' && ' Die Elo-Zahl ist geschätzt, nicht gemessen.'}</small></div></>}
-      <div className="field"><span>Bedenkzeit</span><TimeButton /></div>
-      {!two && !course && <div className="field"><span>Deine Farbe</span><Seg label="Farbe" value={col} onChange={setCol} items={[{ id: 'w', title: 'Weiß' }, { id: 'r', title: 'Zufall' }, { id: 'b', title: 'Schwarz' }]} /></div>}
+    <div className="board-col wide-n" aria-hidden="true"><Board fen={shown} flip={flip} last={lastUci} /><div className="under"><span className="turn"><i className={shown.split(' ')[1]} />{fen ? 'Eigene Stellung' : course && ln ? `${titleOf(course)}: ${ln.name}` : 'Grundstellung'}</span></div></div>
+    <section className="panel table" aria-label="Partie einrichten">
+      {two ? <div className="foe-stage"><Scene name="partie" /><div><h2>Zu zweit</h2><p>Weiß beginnt. Das Brett dreht sich nicht von selbst, du kannst es unter Optionen drehen.</p></div></div> : <>
+        <div className="foe-stage"><Portrait look={bot.look} size={132} key={lv} /><div><h2>{bot.name}</h2><p className="elo"><b>{elo(l)}</b>{rec.level === lv && <span>passt zu dir</span>}</p><p>{bot.text}</p><p className="met">{met.length ? `Bisher ${plural(won, 'Sieg', 'Siege')}, ${drawn} Remis, ${plural(met.length - won - drawn, 'Niederlage', 'Niederlagen')}` : 'Ihr habt noch nicht gespielt'}</p></div></div>
+        <div className="botgrid" role="group" aria-label="Gegner">{BOTS.map((b) => <button key={b.level} aria-pressed={lv === b.level} className={lv === b.level ? 'on' : ''} title={b.text} onClick={() => setLv(b.level)}><Portrait look={b.look} size={56} /><b>{b.name}</b><small>{elo(levelOf(b.level))}</small></button>)}</div></>}
+      <div className="pair"><div className="field"><span>Bedenkzeit</span><TimeButton /></div>
+        {!two && !course && <div className="field"><span>Deine Farbe</span><Seg label="Farbe" value={col} onChange={setCol} items={[{ id: 'w', title: <Side c="w" t="Weiß" /> }, { id: 'r', title: <Side c="r" t="Zufall" /> }, { id: 'b', title: <Side c="b" t="Schwarz" /> }]} /></div>}</div>
       {fen && <div className="from-fen"><Mini fen={fen} flip={col === 'b'} /><div><b>Eigene Stellung</b><small>{fen.split(' ')[1] === 'w' ? 'Weiß' : 'Schwarz'} ist am Zug. Die Partie zählt nicht für die Wertung.</small><button className="link" onClick={() => setFen(undefined)}>Von vorn beginnen</button></div></div>}
-      <div className="pair">{!fen && <label className="field"><span>Startstellung</span><select value={cid} onChange={(e) => { setCid(e.target.value); setLid('') }}><option value="">Grundstellung</option>{all.map((c) => <option key={c.id} value={c.id}>{c.title.replace(/ \(.*/, '')}, {c.side === 'w' ? 'Weiß' : 'Schwarz'}</option>)}</select></label>}
+      <div className="pair">{!fen && <label className="field"><span>Startstellung</span><select value={cid} onChange={(e) => { setCid(e.target.value); setLid('') }}><option value="">Grundstellung</option>{all.map((c) => <option key={c.id} value={c.id}>{titleOf(c)}, {c.side === 'w' ? 'Weiß' : 'Schwarz'}</option>)}</select></label>}
         {!two && <label className="field"><span>Blindschach</span><select aria-label="Blindschach" value={blind} onChange={(e) => setBlind(+e.target.value as Blind | 0)}><option value={0}>Aus</option>{([1, 2, 3] as Blind[]).map((k) => <option key={k} value={k}>{BLIND[k].title}</option>)}</select></label>}</div>
       {!fen && course && ln && <><label className="field"><span>Variante</span><select value={ln.id} onChange={(e) => setLid(e.target.value)}>{course.lines.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label><p className="muted small">Die Partie beginnt nach {plural(Math.ceil(plies / 2), 'Zug', 'Zügen')} dieser Variante, du spielst {course.side === 'w' ? 'Weiß' : 'Schwarz'}. Sie zählt nicht für die Wertung.</p></>}
-      <button className="btn main cta" onClick={start}>Partie starten</button>
+      {l.kind === 'soft' && !two && <p className="muted small">Bei „ca.“ ist die Elo-Zahl geschätzt, nicht gemessen.</p>}
+      <div className="dock"><button className="btn main cta" onClick={start}>Partie starten</button></div>
     </section></div><GameList games={s.games.slice(0, 4)} /></>
+}
+/** Farbwahl mit den Figuren des gewählten Satzes. */
+const Side = ({ c, t }: { c: 'w' | 'b' | 'r'; t: string }) => { const set = useStore().settings.pieces; return <span className={'side-c ' + c}>{(c === 'r' ? ['w', 'b'] : [c]).map((k) => <i key={k} style={{ backgroundImage: pieceUrl(set, k + 'K') }} />)}<em>{t}</em></span> }
+/** Geschlagene Figuren neben dem Namen, wie sie am Brettrand stehen würden. */
+function Taken({ fen, side }: { fen: string; side: 'w' | 'b' }) {
+  const set = useStore().settings.pieces, { taken, lead } = materialOf(fen, side)
+  return taken.length || lead > 0 ? <span className="taken" role="img" aria-label={`Geschlagen: ${plural(taken.length, 'Figur', 'Figuren')}${lead > 0 ? `, ${lead} im Vorteil` : ''}`}>{taken.map((k, i) => <i key={i} className={k[0] + (taken[i - 1] === k ? ' same' : '')} style={{ backgroundImage: pieceUrl(set, k) }} />)}{lead > 0 && <em>+{lead}</em>}</span> : null
 }
 
 function Game({ live }: { live: LiveGame }) {
@@ -163,21 +176,26 @@ function Game({ live }: { live: LiveGame }) {
   useEffect(() => { if (!peek) return; const t = setTimeout(() => setPeek(false), 3000); return () => clearTimeout(t) }, [peek])
   const look = () => { if (peek || peeks < 1) return; setPeek(true); update((s) => { if (s.live) s.live.peeks = (s.live.peeks ?? 0) + 1 }) }
   const typed = (text: string) => { const m = readMove(c.fen(), text); if (!m) { setMiss(`„${text}“ ist hier kein eindeutiger, möglicher Zug.`); sound('bad'); return false } push(m.from + m.to + (m.promotion ?? '')); return true }
+  const [full, toggleFull] = useFull('spiel', !over)
   const who = (k: 'w' | 'b') => two ? (k === 'w' ? 'Weiß' : 'Schwarz') : k === me ? 'Du' : bot.name
-  const player = (k: 'w' | 'b') => <div className="player"><i className={'dotc ' + k} /><b>{who(k)}</b>{!two && k !== me && <small>{lv.elo}</small>}{!two && k !== me && !over && turn === foe && <span className="dots" aria-label="denkt nach"><i /><i /><i /></span>}{live.base > 0 && <time className={(left(k) < 20 ? 'low ' : '') + (turn === k && !over ? 'run' : '')}>{clock(left(k))}</time>}</div>
+  const [typing, reads] = useTyped(!level && !over && at === moves.length && (two || turn === me), c.fen(), typed)
+  const talk = !two && (!full || coach || level > 0 || !!reply)
+  const player = (k: 'w' | 'b') => { const bots = !two && k !== me; return <div className={'player' + (turn === k && !over ? ' on' : '')}>{bots && !talk ? <Portrait look={bot.look} size={44} /> : <i className={'av ' + k} style={{ backgroundImage: pieceUrl(st.pieces, k + 'K') }} />}
+    <span className="who-p"><span><b>{who(k)}</b>{bots && <small>{lv.elo}</small>}{bots && !over && turn === foe && <span className="dots" aria-label="denkt nach"><i /><i /><i /></span>}</span>{!blind && <Taken fen={shown.fen()} side={k} />}</span>
+    {live.base > 0 && <time className={(left(k) < 20 ? 'low ' : '') + (turn === k && !over ? 'run' : '')}>{clock(left(k))}</time>}</div> }
   const won = over && over.result === (me === 'w' ? '1-0' : '0-1'), best = tip?.startsWith(c.fen() + '|') ? tip.split('|')[1] : null, arrows: Arrow[] = best && at === moves.length ? [{ from: best.slice(0, 2), to: best.slice(2, 4), tone: 'hint' }] : [], canMove = !over && at === moves.length
   const rev = over ? reviewOf(all.games.find((g) => g.id === live.id)) : null, seen = rev ? rev.moves[at - 1] : rated[at - 1], marks: Record<number, Verdict> = rev ? Object.fromEntries(rev.moves.map((m) => [m.ply, m.verdict])) : Object.fromEntries(Object.entries(rated).map(([k, m]) => [k, m.verdict]))
-  const [full, toggleFull] = useFull('spiel', !over)
-  const quit = (to: string) => { update((s) => { s.live = null }); go(to) }
+  const quit = (to: string) => { updateNow((s) => { s.live = null }); go(to) }
   const replayGame = () => { if (two) quit('spielen'); else startGame({ level: live.level, color: foe, time: live.base ? `${live.base / 60}+${live.inc}` : 'frei', mode, fen: live.fen, blind: level }) }
   const facts = over && { tone: over.result === '1/2-1/2' ? '' : two || won ? 'good' : 'bad', reason: REASON[over.reason], delta: over.delta, title: two ? (over.result === '1/2-1/2' ? 'Remis' : over.result === '1-0' ? 'Weiß gewinnt' : 'Schwarz gewinnt') : over.result === '1/2-1/2' ? 'Remis' : won ? 'Du hast gewonnen' : 'Du hast verloren' }
   const exits = (view: boolean) => <div className="exits">{moves.length > 0 && <button className="btn main cta" onClick={() => quit(`review/${live.id}`)}><GraduationCap size={18} />Partie analysieren</button>}<button className="btn big" onClick={replayGame}><RotateCcw size={18} />{two ? 'Neue Partie' : 'Nochmal spielen'}</button>{view && <button className="btn big" onClick={() => setCard(false)}><Eye size={18} />Partie ansehen</button>}<button className="btn big" onClick={() => quit('start')}><House size={18} />Zurück zum Hauptmenü</button></div>
-  return <><Head title={two ? 'Zu zweit' : coach ? 'Mit Trainer' : bot.name}>{!over && <button className="icon" aria-label="Vollbild" title="Vollbild" onClick={toggleFull}><Maximize2 size={19} /></button>}</Head><div className={'play-grid game' + (full ? ' full' : '')}>
+  return <><Head title={two ? 'Zu zweit' : coach ? 'Mit Trainer' : bot.name}>{!over && <button className="icon" aria-label="Vollbild" title="Vollbild" onClick={toggleFull}><Maximize2 size={19} /></button>}</Head><div className={'play-grid game' + (full ? ' vollbild' : '')}>
     {full && <button className="icon shrink" aria-label="Vollbild verlassen" title="Vollbild verlassen" onClick={toggleFull}><Minimize2 size={19} /></button>}
+    {talk && <Bubble who={coach ? <Mascot size={78} mood={mood} /> : <Portrait look={bot.look} size={76} />}>{level > 0 && !over && sans.length > 0 && <b>{moveNo(sans.length - 1)} <San san={sans.at(-1)!} /></b>}<Txt>{say}</Txt></Bubble>}
     <div className="board-col">
-      {!two && (!full || coach || level > 0 || reply) && <Bubble who={coach ? <Mascot size={78} mood={mood} /> : <Portrait look={bot.look} size={76} />}>{level > 0 && !over && sans.length > 0 && <b>{moveNo(sans.length - 1)} <San san={sans.at(-1)!} /></b>}<Txt>{say}</Txt></Bubble>}
       {player(flip ? 'w' : 'b')}
       <Board fen={shown.fen()} flip={flip} movable={canMove ? (two ? turn : me) : null} onMove={(m: BoardMove) => push(m.from + m.to + (m.promotion ?? ''))} last={at ? moves[at - 1] : undefined} arrows={arrows} badge={seen ? badgeOf(seen) : undefined} blind={blind} seen={me} onMiss={blind ? (a, b) => { sound('bad'); setMiss(b ? `Von ${a} nach ${b} geht es nicht.` : `Auf ${a} steht keine deiner Figuren.`) } : undefined} />
+      {typing && <output className="typed"><Keyboard size={16} /><b>{typing}</b><small>{reads ? 'Enter spielt den Zug' : 'noch kein eindeutiger Zug'}</small></output>}
       {level > 0 && !over && <Entry ready={canMove && turn === me} miss={miss} peeks={peeks} peek={peek} onLook={look} onMove={typed} />}
       {player(flip ? 'b' : 'w')}
     </div>
@@ -188,17 +206,34 @@ function Game({ live }: { live: LiveGame }) {
       {over && job?.id === live.id && <JobBar job={job} onRetry={() => void analyseGame(live.id, true)} />}
       {rev && <Summary rev={rev} names={{ w: who('w'), b: who('b') }} me={two ? undefined : me} onPick={(p) => { setAt(p + 1); setWin(p) }} />}
       {over && <>{exits(false)}<button className="btn quiet" onClick={() => quit('spielen')}>Andere Partie einrichten</button></>}
-      {name && <p className="opening"><span className="tag">{name.eco}</span>{germanOf(name.name) ?? name.name}</p>}
+      {name && <p className="opening"><span className="tag">{name.eco}</span>{germanName(name.name)}</p>}
+      {!sans.length && <p className="muted small wide-n">Ziehe eine Figur oder tippe den Zug, zum Beispiel e4 oder Sf3, und drücke Enter.</p>}
       <MoveList sans={sans} at={at} marks={marks} onPick={(p) => { setAt(p); if (rev) setWin(p - 1) }} />
       <Nav onFirst={() => setAt(0)} onPrev={() => setAt(Math.max(0, at - 1))} onNext={() => setAt(Math.min(moves.length, at + 1))} onLast={() => setAt(moves.length)} />
     </section>
-    {over && card && <Dialog title="Partie beendet" calm onClose={() => setCard(false)}><div className="stack ending">{!two && <Portrait look={bot.look} size={72} />}<Outcome {...facts!} /><p className="muted">{two ? '' : `Gegen ${bot.name}, `}{plural(Math.ceil(moves.length / 2), 'Zug', 'Züge')}{name ? `, ${germanOf(name.name) ?? name.name}` : ''}. {moves.length ? 'Die Partie liegt im Archiv.' : ''}</p>{exits(true)}</div></Dialog>}
+    {over && card && <Dialog title="Partie beendet" calm onClose={() => setCard(false)}><div className="stack ending"><Outcome {...facts!} art /><p className="muted">{two ? '' : `Gegen ${bot.name}, `}{plural(Math.ceil(moves.length / 2), 'Zug', 'Züge')}{name ? `, ${germanName(name.name)}` : ''}. {moves.length ? 'Die Partie liegt im Archiv.' : ''}</p>{exits(true)}</div></Dialog>}
     {win !== null && rev && <MoveDialog review={rev} fens={fens} ply={win} flip={flip} onPly={(p) => { setWin(p); setAt(p + 1) }} onClose={() => setWin(null)} onBoard={() => quit(`review/${live.id}/zuege/${win}`)} />}
     {menu && <Dialog title="Optionen" onClose={() => setMenu(false)}><div className="menu"><button onClick={() => { setFlip(!flip); setMenu(false) }}><FlipVertical2 size={24} /><span>Brett drehen</span></button><button disabled={!two && turn !== me} onClick={draw}><Handshake size={24} /><span>Remis anbieten</span></button>{!over && <button onClick={() => { toggleFull(); setMenu(false) }}>{full ? <Minimize2 size={24} /> : <Maximize2 size={24} />}<span>{full ? 'Vollbild verlassen' : 'Vollbild'}</span></button>}<button onClick={() => update((s) => { s.settings.sound = !s.settings.sound })}><Volume2 size={24} /><span>{st.sound ? 'Ton ausschalten' : 'Ton einschalten'}</span></button>{!two && <button onClick={() => { if (!st.speak) unlockSpeech(); update((s) => { s.settings.speak = !s.settings.speak }) }}><Speech size={24} /><span>{st.speak ? 'Züge nicht mehr vorlesen' : 'Züge des Gegners vorlesen'}</span></button>}{!over && !two && <button onClick={() => { update((s) => { if (s.live) s.live.blind = level ? 0 : 3 }); setMenu(false) }}>{level ? <Eye size={24} /> : <EyeOff size={24} />}<span>{level ? 'Figuren zeigen' : 'Figuren verbergen'}</span></button>}<a href="#/design"><Paintbrush size={24} /><span>Design und Töne</span></a>{!over && <a href="#/start"><House size={24} /><span>Zum Hauptmenü, später weiterspielen</span></a>}</div>{mode === 'bot' && <p className="muted small">Hinweise und zurückgenommene Züge nehmen die Partie aus der Wertung.</p>}</Dialog>}
   </div></>
 }
 
-const Outcome = ({ tone, title, reason, delta }: { tone: string; title: string; reason: string; delta?: number }) => <div className={'result ' + tone} role="status"><h2>{title}</h2><p>{reason}</p>{delta !== undefined && <b>{delta > 0 ? '+' : delta < 0 ? '−' : '±'}{Math.abs(delta)} Wertung</b>}</div>
+const Outcome = ({ tone, title, reason, delta, art }: { tone: string; title: string; reason: string; delta?: number; art?: boolean }) => <div className={'result ' + tone + (art ? ' stage-r' : '')} role="status">{art && <Scene name={tone === 'good' ? 'sieg' : tone === 'bad' ? 'niederlage' : 'remis'} />}<h2>{title}</h2><p>{reason}</p>{delta !== undefined && <b>{delta > 0 ? '+' : delta < 0 ? '−' : '±'}{Math.abs(delta)} Wertung</b>}</div>
+
+/** Züge tippen: „Sf3“ oder „e2e4“ und Enter. Gilt nur, solange kein Eingabefeld und kein Fenster offen ist. */
+function useTyped(on: boolean, fen: string, play: (t: string) => boolean): [string, boolean] {
+  const [text, setText] = useState(''), ref = useRef({ text, play }); ref.current = { text, play }
+  useEffect(() => { setText('') }, [on, fen])
+  useEffect(() => {
+    if (!on) return
+    const f = (e: KeyboardEvent) => {
+      if (/INPUT|TEXTAREA|SELECT/.test((e.target as HTMLElement).tagName) || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]')) return
+      const t = ref.current.text
+      if (t && e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); if (!ref.current.play(t)) setText('') } else if (t && e.key === 'Escape') setText(''); else if (t && e.key === 'Backspace') { e.preventDefault(); setText(t.slice(0, -1)) } else if (/^[a-hA-H1-8KDTLSQRNklstdqrnxoO0=-]$/.test(e.key)) setText((t + e.key).slice(0, 8))
+    }
+    addEventListener('keydown', f, true); return () => removeEventListener('keydown', f, true)
+  }, [on])
+  return [text, !!text && !!readMove(fen, text)]
+}
 
 /** Eingabezeile im Blindschach: Zug eintippen oder kurz auf das Brett schauen. */
 function Entry({ ready, miss, peeks, peek, onLook, onMove }: { ready: boolean; miss: string; peeks: number; peek: boolean; onLook: () => void; onMove: (t: string) => boolean }) {

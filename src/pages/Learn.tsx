@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Chess } from 'chess.js'
-import { ArrowRight, Blocks, BookOpen, Brain, Castle, Check, ChevronRight, Compass, Crown, Eye, Flag, Gauge, Lightbulb, Puzzle, RotateCcw, Shield, Swords, TriangleAlert, type LucideIcon } from 'lucide-react'
+import { ArrowRight, Blocks, BookOpen, Brain, Castle, Check, ChevronRight, Compass, Crown, Eye, Flag, Gauge, Lightbulb, Puzzle, RotateCcw, Shield, Swords, TriangleAlert, type Icon } from '../components/icons.tsx'
 import { Head, San, Txt } from '../components/common.tsx'
 import { Practice } from '../components/Practice.tsx'
-import { Count, Ring } from '../components/ui.tsx'
+import { Count, Podium } from '../components/ui.tsx'
 import { Board, type BoardMove } from '../components/Board.tsx'
 import { CATEGORIES, LESSONS, type ExerciseStep, type Lesson, type Step } from '../content/lessons.ts'
 import { count, update, useStore } from '../state/store.ts'
@@ -15,13 +15,13 @@ export default function Learn({ route }: { route: string[] }) {
   return l ? <LessonView key={l.id} l={l} /> : <Overview />
 }
 
-const CAT_ICON: Record<string, LucideIcon> = { grundlagen: Crown, eroeffnungen: BookOpen, mittelspiel: Brain, endspiele: Flag, taktik: Puzzle, strategie: Compass, angriff: Swords, verteidigung: Shield, bauernstrukturen: Blocks, figurenaktivitaet: Gauge, koenigssicherheit: Castle }
+const CAT_ICON: Record<string, Icon> = { grundlagen: Crown, eroeffnungen: BookOpen, mittelspiel: Brain, endspiele: Flag, taktik: Puzzle, strategie: Compass, angriff: Swords, verteidigung: Shield, bauernstrukturen: Blocks, figurenaktivitaet: Gauge, koenigssicherheit: Castle }
 function Overview() {
   const s = useStore(), fin = LESSONS.filter((l) => s.lessons[l.id]?.finished).length, cur = LESSONS.find((l) => !s.lessons[l.id]?.finished) ?? LESSONS[0], begun = (s.lessons[cur.id]?.done.length ?? 0) > 0
   const part = (l: Lesson) => { const p = s.lessons[l.id]; return p?.finished ? 1 : (p?.done.length ?? 0) / (l.steps.length + 1) }
   return <>
-    <Head title="Lektionen" text={`${fin} von ${LESSONS.length} abgeschlossen`} />
-    <section className="panel next"><Ring value={fin / LESSONS.length} size={72}>{Math.round((fin / LESSONS.length) * 100)}%</Ring><div><small className="muted">{fin === LESSONS.length ? 'Alles geschafft. Zum Auffrischen' : begun ? 'Hier geht es weiter' : 'Als Nächstes'}</small><h2>{cur.title}</h2><p>{cur.intro}</p></div><button className="btn main" onClick={() => go('lernen/' + cur.id)}>{begun ? 'Weiterlernen' : 'Lektion starten'}<ArrowRight size={16} /></button></section>
+    <Head title="Lektionen" text="Schritt für Schritt vom Einstieg zur Strategie" />
+    <Podium hue="lernen" art="lernen" kick={fin === LESSONS.length ? 'Alles geschafft. Zum Auffrischen' : begun ? 'Hier geht es weiter' : 'Als Nächstes'} title={cur.title} text={cur.intro} value={fin / LESSONS.length} note={`${fin} von ${LESSONS.length} abgeschlossen`}><button className="btn main" onClick={() => go('lernen/' + cur.id)}>{begun ? 'Weiterlernen' : 'Lektion starten'}<ArrowRight size={17} /></button></Podium>
     {CATEGORIES.map((c) => { const list = LESSONS.filter((l) => l.cat === c.id), I = CAT_ICON[c.id] ?? Brain, done = list.filter((l) => s.lessons[l.id]?.finished).length; return <section className="cat" key={c.id}><div className="cat-h"><span className="glyph"><I size={20} /></span><div><h2>{c.title}</h2><p className="muted">{c.text}</p><small className="muted">{done} von {list.length} fertig</small></div></div><div className="rows-card">{list.map((l) => <a key={l.id} className={'rowx' + (l === cur ? ' now' : '')} href={`#/lernen/${l.id}`}><span className={'check-dot' + (part(l) === 1 ? ' ok' : part(l) ? ' half' : '')}>{part(l) === 1 && <Check size={14} />}</span><span className="row-t"><b>{l.title}</b><small>{l.intro}</small></span><small className="muted">{plural(l.steps.length, 'Schritt', 'Schritte')}</small><ChevronRight size={18} className="chev" /></a>)}</div></section> })}
   </>
 }

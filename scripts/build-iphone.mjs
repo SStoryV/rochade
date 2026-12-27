@@ -8,7 +8,7 @@ if (!process.argv.includes('--fertig')) execSync('node scripts/build-web.mjs', {
 const out = 'dist-iphone'
 rmSync(out, { recursive: true, force: true }); cpSync('dist-web', out, { recursive: true })
 for (const n of [180, 192, 512]) cpSync(`scripts/iphone/icon-${n}.png`, `${out}/icon-${n}.png`)
-writeFileSync(out + '/manifest.webmanifest', JSON.stringify({ name: 'Rochade', short_name: 'Rochade', description: 'Schach spielen, üben und verstehen', lang: 'de', start_url: './', scope: './', display: 'standalone', background_color: '#121416', theme_color: '#121416', icons: [192, 512].map((n) => ({ src: `icon-${n}.png`, sizes: `${n}x${n}`, type: 'image/png', purpose: 'any' })) }))
+writeFileSync(out + '/manifest.webmanifest', JSON.stringify({ name: 'Rochade', short_name: 'Rochade', description: 'Schach spielen, üben und verstehen', lang: 'de', start_url: './', scope: './', display: 'standalone', background_color: '#101614', theme_color: '#101614', icons: [192, 512].map((n) => ({ src: `icon-${n}.png`, sizes: `${n}x${n}`, type: 'image/png', purpose: 'any' })) }))
 const html = readFileSync(out + '/index.html', 'utf8')
   .replace('initial-scale=1', 'initial-scale=1, viewport-fit=cover').replace(/\s*<meta name="claude:search"[^>]*>/, '')
   .replace('</title>', `</title>

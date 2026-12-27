@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Chess } from 'chess.js'
-import { Heart, RotateCcw, X } from 'lucide-react'
+import { Heart, RotateCcw, X } from '../components/icons.tsx'
 import { Board, type BoardMove } from '../components/Board.tsx'
 import { Head } from '../components/common.tsx'
 import { Mini } from '../components/Mini.tsx'
-import { Stat } from '../components/ui.tsx'
+import { Finish, Podium, Stat } from '../components/ui.tsx'
 import { checkPuzzleMove, itemAt } from '../chess/puzzle.ts'
 import { pickSprint, sprintRating } from '../chess/sprint.ts'
 import { THEMES, type PuzzleSet } from '../data.ts'
@@ -18,7 +18,8 @@ const time = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).
 
 export function Sprint({ d, mode }: { d: PuzzleSet; mode: string }) {
   const m = SPRINTS.find((x) => x.id === mode), [n, setN] = useState(0), s = useStore()
-  if (!m) return <><Head title="Sprint" text="So viele Aufgaben wie möglich. Der dritte Fehler beendet den Lauf." /><div className="modes three-up">{SPRINTS.map((x) => <button key={x.id} className="mode" onClick={() => go('taktik/sprint/' + x.id)}><b>{x.title}</b><small>{x.text}</small><span className="tag">{s.runs['sprint-' + x.id]?.best ? `Rekord ${s.runs['sprint-' + x.id].best}` : 'Noch kein Lauf'}</span></button>)}</div><p className="muted">Es beginnt leicht und wird mit jeder Aufgabe schwerer. Deine Taktikwertung bleibt unverändert, falsch gelöste Aufgaben kommen in deine Wiederholung.</p></>
+  if (!m) return <><Head title="Sprint" text="So viele Aufgaben wie möglich" /><Podium hue="taktik" art="aufgabe" title="Gegen die Uhr" text="Es beginnt leicht und wird immer schwerer. Der dritte Fehler beendet den Lauf. Deine Wertung bleibt unberührt, Fehler kommen in die Wiederholung." />
+    <div className="modes three-up">{SPRINTS.map((x) => { const best = s.runs['sprint-' + x.id]?.best; return <button key={x.id} className="mode tall" onClick={() => go('taktik/sprint/' + x.id)}><strong>{x.seconds ? time(x.seconds) : <Heart size={34} solid />}</strong><b>{x.title}</b><small>{x.text}</small><span className={'tag' + (best ? ' gold-t' : '')}>{best ? `Rekord ${best}` : 'Noch kein Lauf'}</span></button> })}</div></>
   return <Run key={n} d={d} m={m} again={() => setN(n + 1)} />
 }
 
@@ -35,8 +36,8 @@ function Run({ d, m, again }: { d: PuzzleSet; m: (typeof SPRINTS)[number]; again
     setFlash(ok ? 'ok' : 'no'); const bad = ok ? missed : [...missed, item]; if (ok) { ref.current.score++; setScore(ref.current.score) } else { sound('bad'); setMissed(bad) }
     timer.current = window.setTimeout(() => { setFlash(null); if (bad.length >= LIVES) return finish(); setK(k + 1); setItem(next(k + 1)) }, ok ? 260 : 650)
   }
-  if (over) return <><Head title={`Sprint, ${m.title}`} /><section className="panel solo"><h2>{over.record ? 'Neuer Rekord' : 'Lauf beendet'}</h2><div className="statgrid three-up"><Stat label="Gelöst" value={score} /><Stat label="Rekord" value={s.runs[key]?.best ?? score} /><Stat label="Höchste Stufe" value={sprintRating(k)} /></div>
-    <div className="actions"><button className="btn main" autoFocus onClick={again}><RotateCcw size={16} />Noch ein Lauf</button><a className="btn" href="#/taktik/sprint">Andere Spielart</a></div></section>
+  if (over) return <><Head title={`Sprint, ${m.title}`} /><Finish art={over.record ? 'sieg' : 'taktik'} title={over.record ? 'Neuer Rekord' : 'Lauf beendet'} text={over.record ? 'So weit bist du in dieser Spielart noch nie gekommen.' : `Bis zum Rekord ${(s.runs[key]?.best ?? score) - score > 0 ? `fehlen ${(s.runs[key]?.best ?? score) - score}` : 'fehlt nichts mehr, du hast ihn eingestellt'}.`} stats={<><Stat label="Gelöst" value={score} /><Stat label="Rekord" value={s.runs[key]?.best ?? score} /><Stat label="Höchste Stufe" value={sprintRating(k)} /></>}>
+    <button className="btn main" autoFocus onClick={again}><RotateCcw size={16} />Noch ein Lauf</button><a className="btn" href="#/taktik/sprint">Andere Spielart</a></Finish>
     {missed.length > 0 && <section className="sect"><div className="sec"><div><h2>Das ging daneben</h2><p>{plural(missed.length, 'Aufgabe liegt', 'Aufgaben liegen')} in deiner Wiederholung.</p></div></div><div className="egrid">{missed.map((x) => { const c = new Chess(x.fen); if (x.setup) c.move(part(x.setup)); return <a key={x.id} className="ecard" href={'#/analyse/fen/' + encodeURIComponent(c.fen())}><Mini fen={c.fen()} flip={c.turn() === 'b'} /><span className="row-t"><b>{c.move(part(x.solution[0])).san} war richtig</b><small>Wertung {x.rating}</small></span></a> })}</div></section>}</>
   return <><Head title={`Sprint, ${m.title}`} /><div className="play-grid"><div className={'board-col sprint ' + (flash ?? '')}><One key={item.id} item={item} locked={flash !== null} onDone={done} /></div>
     <section className="panel" aria-label="Lauf"><div className="statgrid two-up"><Stat label="Gelöst" value={score} note={`Rekord ${s.runs[key]?.best ?? 0}`} /><Stat label={m.seconds ? 'Zeit' : 'Stufe'} value={m.seconds ? time(left) : sprintRating(k)} note={m.seconds ? `Stufe ${sprintRating(k)}` : undefined} /></div>

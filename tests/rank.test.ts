@@ -1,3 +1,4 @@
+import { BOARDS, PIECES } from '../src/ui.ts'
 import { expect, test } from 'vitest'
 import { BOTS } from '../src/content/bots.ts'
 import { LEVELS } from '../src/chess/uci.ts'
@@ -17,6 +18,15 @@ test('Die Wahl von Figuren, Brett und Tönen bleibt erhalten', () => {
 test('Jede Stufe hat genau einen Gegner', () => { expect(BOTS.map((b) => b.level)).toEqual(LEVELS.map((l) => l.id)) })
 test('Alte Stände bekommen einmalig das neue Aussehen und behalten ihren Fortschritt', () => {
   const old: any = fresh(); old.settings = { ...old.settings, look: undefined, board: 'moos', pieces: 'merida' }; delete old.ratings; delete old.daily; old.puzzles.solved = 7
-  const n = hydrate(old)!; expect(n.settings.board).toBe('himmel'); expect(n.puzzles.solved).toBe(7); expect(n.ratings.blitz.value).toBe(800)
+  const n = hydrate(old)!, d = fresh().settings; expect(n.settings).toMatchObject({ board: d.board, pieces: d.pieces, bg: d.bg, theme: 'dark', look: d.look }); expect(n.puzzles.solved).toBe(7); expect(n.ratings.blitz.value).toBe(800)
   n.settings.board = 'moos'; expect(hydrate(n)!.settings.board).toBe('moos')
+})
+test('Wer das vorige Aussehen nie geändert hat, bekommt das neue. Jede eigene Wahl bleibt', () => {
+  const d = fresh().settings, from = (x: object) => { const s: any = fresh(); s.settings = { ...s.settings, look: 2, theme: 'light', board: 'himmel', pieces: 'rochade', bg: 'kohle', ...x }; return hydrate(s)!.settings }
+  expect(from({})).toMatchObject({ board: d.board, pieces: d.pieces, bg: d.bg, theme: 'light', look: d.look })
+  expect(from({ board: 'moos' })).toMatchObject({ board: 'moos', pieces: 'rochade' }); expect(from({ pieces: 'merida' })).toMatchObject({ board: 'himmel', pieces: 'merida' }); expect(from({ bg: 'pflaume' })).toMatchObject({ bg: 'pflaume' })
+})
+test('Alle Figuren und Bretter, die je wählbar waren, gibt es noch', () => {
+  for (const k of ['rochade', 'cburnett', 'merida', 'rhosgfx', 'mpchess', 'celtic', 'spatial', 'chessnut', 'fantasy', 'staunton', 'klub', 'messing', 'marmor']) expect(PIECES[k], k).toBeTruthy()
+  for (const k of ['himmel', 'walnuss', 'ahorn', 'moos', 'wiese', 'schiefer', 'filz', 'tinte', 'ziegel', 'nuss', 'petrol']) expect(BOARDS[k], k).toBeTruthy()
 })

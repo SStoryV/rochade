@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Chess } from 'chess.js'
-import { ArrowRight, Lightbulb, Microscope, RotateCcw } from 'lucide-react'
+import { ArrowRight, Lightbulb, Microscope, RotateCcw } from '../components/icons.tsx'
 import { Board, type Arrow, type BoardMove } from '../components/Board.tsx'
+import { Wait } from '../components/Art.tsx'
 import { Bar, Head, MoveList, San, Txt } from '../components/common.tsx'
 import { Stat } from '../components/ui.tsx'
 import { VIcon } from '../components/VerdictIcon.tsx'
 import { VERDICT, isError, type Verdict } from '../chess/classify.ts'
-import { epd, type Course } from '../chess/course.ts'
+import { epd, titleOf, type Course } from '../chess/course.ts'
 import { engine } from '../chess/engine.ts'
 import { bookOf, OWN_MOVES, replyFor, stem, type Reply } from '../chess/praxis.ts'
 import { rateMove } from '../chess/rate.ts'
@@ -21,7 +22,7 @@ const uciOf = (fen: string, san: string) => { const m = new Chess(fen).move(san)
 /** Praxistest: Der Gegner spielt, was in echten Partien gespielt wird. So kommen auch Züge vor, die in keinem Kurs stehen. */
 export default function Praxis({ course }: { course: Course }) {
   const [n, setN] = useState(0), ex = useData<Explorer>('explorer')
-  return <><Head title="Praxistest" text={course.title} />{ex === undefined ? <div className="loading">Lädt …</div> : <Run key={n} c={course} ex={ex} again={() => setN(n + 1)} />}</>
+  return <><Head title="Praxistest" text={titleOf(course)} />{ex === undefined ? <Wait /> : <Run key={n} c={course} ex={ex} again={() => setN(n + 1)} />}</>
 }
 
 function Run({ c, ex, again }: { c: Course; ex: Explorer | null; again: () => void }) {

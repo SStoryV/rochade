@@ -5,9 +5,10 @@ import { useStore } from '../state/store.ts'
 import { boardStyle, liftSound } from '../ui.ts'
 import { VERDICT, type Verdict } from '../chess/classify.ts'
 import { VIcon } from './VerdictIcon.tsx'
+import { ArrowShape, type Tone } from './Arrows.tsx'
 
 export interface BoardMove { from: string; to: string; promotion?: string }
-export interface Arrow { from: string; to: string; tone?: 'best' | 'hint' | 'bad' | 'user' }
+export interface Arrow { from: string; to: string; tone?: Tone }
 interface Props {
   fen: string; flip?: boolean; movable?: 'w' | 'b' | 'both' | null; onMove?: (m: BoardMove) => void
   last?: string; arrows?: Arrow[]; marks?: string[]; /** Feldkontrolle: wer auf ein Feld wirkt. */ tint?: Partial<Record<string, 'w' | 'b' | 'n'>>; hint?: string; badge?: { square: string; verdict: Verdict }
@@ -33,10 +34,10 @@ const dist = (a: string, b: string) => Math.abs(a.charCodeAt(0) - b.charCodeAt(0
 
 export function Board({ fen, flip = false, movable = null, onMove, last, arrows = [], marks = [], tint, hint, badge, setup, onTap, blind = 0, seen, onMiss }: Props) {
   const { settings: st } = useStore()
-  const el = useRef<HTMLDivElement>(null), track = useRef<{ next: number; list: Piece[]; fen: string }>({ next: 0, list: [], fen: '' })
+  const el = useRef<HTMLDivElement>(null), track = useRef<{ next: number; list: Piece[]; gone: Piece[]; fen: string }>({ next: 0, list: [], gone: [], fen: '' })
   const [sel, setSel] = useState<string | null>(null), [promo, setPromo] = useState<{ from: string; to: string } | null>(null)
   const [drawn, setDrawn] = useState<Arrow[]>([]), [spots, setSpots] = useState<string[]>([])
-  const drag = useRef<{ sq: string; id: number; node: HTMLElement; moved: boolean; was: boolean; x: number; y: number } | null>(null), right = useRef<string | null>(null), instant = useRef<number>(-1)
+  const drag = useRef<{ sq: string; id: number; node: HTMLElement; moved: boolean; was: boolean; touch: boolean; x: number; y: number } | null>(null), right = useRef<string | null>(null), instant = useRef<number>(-1)
   const [over, setOver] = useState<string | null>(null)
 
   const pieces = useMemo(() => {
@@ -45,9 +46,13 @@ export function Board({ fen, flip = false, movable = null, onMove, last, arrows 
     const want = piecesOf(fen), free = new Map(t.list.map((p) => [p.sq, p])), out: Piece[] = [], open: typeof want = []
     for (const w of want) { const p = free.get(w.sq); if (p?.code === w.code) { out.push(p); free.delete(w.sq) } else open.push(w) }
     for (const w of open) {
-      const cand = [...free.values()].filter((p) => p.code === w.code).sort((a, b) => dist(a.sq, w.sq) - dist(b.sq, w.sq))[0]
-      if (cand) { free.delete(cand.sq); out.push({ ...cand, sq: w.sq }) } else out.push({ id: t.next++, ...w })
+      // Eine Umwandlung ist derselbe Stein: Der Bauer läuft auf die letzte Reihe und ist dort eine Dame. Zurückgenommen geht es ebenso.
+      const cand = [...free.values()].filter((p) => p.code === w.code || (p.code[0] === w.code[0] && dist(p.sq, w.sq) <= 2 && ((p.code[1] === 'P' && /[18]/.test(w.sq[1]) && /[27]/.test(p.sq[1])) || (w.code[1] === 'P' && /[18]/.test(p.sq[1]) && /[27]/.test(w.sq[1])))))
+        .sort((a, b) => +(b.code === w.code) - +(a.code === w.code) || dist(a.sq, w.sq) - dist(b.sq, w.sq))[0]
+      if (cand) { free.delete(cand.sq); out.push({ ...cand, ...w }) } else out.push({ id: t.next++, ...w })
     }
+    // Geschlagene Steine blenden aus. Beim Sprung in eine ganz andere Stellung verschwinden sie einfach.
+    t.gone = t.fen && free.size <= 2 ? [...free.values()] : []
     t.list = out.sort((a, b) => a.id - b.id); t.fen = fen
     return t.list
   }, [fen])
@@ -56,8 +61,15 @@ export function Board({ fen, flip = false, movable = null, onMove, last, arrows 
   const turn = fen.split(' ')[1] as 'w' | 'b'
   const active = !!onMove && !!chess && (movable === 'both' || movable === turn)
   const legal = useMemo(() => (sel && active && chess ? chess.moves({ square: sel as Square, verbose: true }) : []), [sel, active, chess])
-  const checkSq = chess?.inCheck() ? pieces.find((p) => p.code === turn + 'K')?.sq : undefined
-  useEffect(() => { setSel(null); setPromo(null); setDrawn([]); setSpots([]) }, [fen])
+  const checkSq = chess?.inCheck() ? pieces.find((p) => p.code === turn + 'K')?.sq : undefined, mate = !!checkSq && !!chess?.isCheckmate()
+  useEffect(() => { setSel(null); setPromo(null); setDrawn([]); setSpots([]); setOver(null) }, [fen])
+  // Der ziehende Stein liegt über allen anderen und hebt sich auf halbem Weg ein wenig vom Brett.
+  const stood = useRef(new Map<number, string>())
+  useLayoutEffect(() => {
+    const was = stood.current, went = pieces.filter((p) => was.has(p.id) && was.get(p.id) !== p.sq && p.id !== instant.current); stood.current = new Map(pieces.map((p) => [p.id, p.sq]))
+    if (!st.animation || went.length > 2 || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    for (const p of went) { const n = el.current!.querySelector<HTMLElement>(`[data-id="${p.id}"]`); n?.animate?.([{ zIndex: 3 }, { zIndex: 3 }], 240); n?.firstElementChild?.animate?.([{ scale: 1 }, { scale: 1.09, offset: 0.45 }, { scale: 1 }], { duration: 240, easing: 'ease-in-out' }) }
+  }, [pieces])
 
   const pos = (sq: string) => { const f = FILES.indexOf(sq[0]), r = 8 - +sq[1]; return flip ? [7 - f, 7 - r] : [f, r] }
   const at = (e: { clientX: number; clientY: number }) => {
@@ -86,16 +98,17 @@ export function Board({ fen, flip = false, movable = null, onMove, last, arrows 
     const mine = setup ? !!p : !!p && active && p.code[0] === turn
     if (!mine) { if (active) onMiss?.(sel ?? sq, sel ? sq : undefined); setSel(null); return }
     const node = el.current!.querySelector<HTMLElement>(`[data-id="${p!.id}"]`)!
-    drag.current = { sq, id: p!.id, node, moved: false, was: sel === sq, x: e.clientX, y: e.clientY }
+    drag.current = { sq, id: p!.id, node, moved: false, was: sel === sq, touch: e.pointerType === 'touch', x: e.clientX, y: e.clientY }
     if (!setup) { setSel(sq); if (sel !== sq) liftSound() }
     el.current!.setPointerCapture(e.pointerId)
   }
   const move = (e: React.PointerEvent) => {
-    const d = drag.current; if (!d) return
+    const d = drag.current
+    if (!d) { if (sel && e.pointerType === 'mouse') { const o = at(e); if (o !== over) setOver(o) } return }
     if (!d.moved && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 5) return
     d.moved = true
     const b = el.current!.getBoundingClientRect(), s = b.width / 8
-    d.node.classList.add('drag'); d.node.style.transform = `translate(${e.clientX - b.left - s / 2}px, ${e.clientY - b.top - s / 2}px)`
+    d.node.classList.add('drag'); if (d.touch) d.node.classList.add('touch'); d.node.style.transform = `translate(${e.clientX - b.left - s / 2}px, ${e.clientY - b.top - s / 2}px)`
     const o = at(e); if (o !== over) setOver(o)
   }
   const up = (e: React.PointerEvent) => {
@@ -108,7 +121,7 @@ export function Board({ fen, flip = false, movable = null, onMove, last, arrows 
     }
     const d = drag.current; drag.current = null; setOver(null)
     if (!d) return
-    d.node.classList.remove('drag')
+    d.node.classList.remove('drag', 'touch')
     const to = at(e)
     if (!d.moved) { if (setup) setup.onPlace(d.sq); else if (d.was) setSel(null); return }
     if (setup) { place(d.node, d.sq); if (to !== d.sq) setup.onDrag(d.sq, to); return }
@@ -118,7 +131,7 @@ export function Board({ fen, flip = false, movable = null, onMove, last, arrows 
     // Wurde der Zug nicht angenommen (Übungsfehler), muss die Figur auf ihr Feld zurück.
     setTimeout(() => { const now = track.current.list.find((p) => p.id === d.id); if (now) place(d.node, now.sq) }, 60)
   }
-  const cancel = () => { const d = drag.current; drag.current = null; setOver(null); if (d) { d.node.classList.remove('drag'); place(d.node, d.sq) } }
+  const cancel = () => { const d = drag.current; drag.current = null; setOver(null); if (d) { d.node.classList.remove('drag', 'touch'); place(d.node, d.sq) } }
 
   const sqStyle = (sq: string) => { const [x, y] = pos(sq); return { left: `${x * 12.5}%`, top: `${y * 12.5}%` } }
   const veiled = (code: string) => blind === 3 || (blind === 1 && code[0] !== seen)
@@ -127,31 +140,28 @@ export function Board({ fen, flip = false, movable = null, onMove, last, arrows 
   return (
     <div ref={el} className={`board${active || setup || onTap ? ' live' : ''}${blind ? ' blind b' + blind : ''}${onTap ? ' tap' : ''}${st.animation ? '' : ' still'}`} role="group" aria-label={label} data-fen={fen}
       style={boardStyle(st.board)}
-      onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={cancel} onContextMenu={(e) => e.preventDefault()}>
-      {last && [last.slice(0, 2), last.slice(2, 4)].map((s, i) => <i key={'l' + i} className={'sq last' + (badge && last.slice(2, 4) === badge.square ? ' v-' + badge.verdict : '')} style={sqStyle(s)} />)}
+      onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={cancel} onPointerLeave={() => { if (!drag.current && over) setOver(null) }} onContextMenu={(e) => e.preventDefault()}>
+      {last && [last.slice(0, 2), last.slice(2, 4)].map((s, i) => <i key={'l' + i} className={'sq last ' + (i ? 'to' : 'from') + (badge && last.slice(2, 4) === badge.square ? ' v-' + badge.verdict : '')} style={sqStyle(s)} />)}
       {[...marks, ...spots].map((s, i) => <i key={'m' + i + s} className="sq mark" style={sqStyle(s)} />)}
       {tint && Object.entries(tint).map(([q, x]) => <i key={'t' + q} className={'sq tint ' + x} style={sqStyle(q)} />)}
       {hint && <i className="sq hint" style={sqStyle(hint)} />}
-      {checkSq && !blind && <i className="sq check" style={sqStyle(checkSq)} />}
+      {checkSq && !blind && <i key={'c' + fen} className={'sq check' + (mate ? ' mate' : '')} style={sqStyle(checkSq)} />}
       {sel && <i className="sq sel" style={sqStyle(sel)} />}
       {over && (setup || legal.some((m) => m.to === over)) && <i className="sq over" style={sqStyle(over)} />}
       {st.coords && [...Array(8)].map((_, i) => {
         const f = FILES[flip ? 7 - i : i], r = flip ? i + 1 : 8 - i
         return [<span key={'f' + i} className={`co file ${i % 2 ? 'on-light' : 'on-dark'}`} style={{ left: `${i * 12.5}%` }}>{f}</span>, <span key={'r' + i} className={`co rank ${i % 2 ? 'on-dark' : 'on-light'}`} style={{ top: `${i * 12.5}%` }}>{r}</span>]
       })}
-      {pieces.map((p) => { const [x, y] = pos(p.sq); return <div key={p.id} data-id={p.id} data-sq={p.sq} className={'pc' + (veiled(p.code) ? ' veil' : blind === 2 ? ' disc ' + p.code[0] : '')} style={{ transform: `translate(${x * 100}%, ${y * 100}%)`, ...(blind !== 2 && { backgroundImage: pieceUrl(st.pieces, p.code) }) }} /> })}
+      {!blind && track.current.gone.map((p) => { const [x, y] = pos(p.sq); return <div key={'g' + p.id + fen} className="ghost" style={{ transform: `translate(${x * 100}%, ${y * 100}%)` }}><i style={{ backgroundImage: pieceUrl(st.pieces, p.code) }} /></div> })}
+      {pieces.map((p) => { const [x, y] = pos(p.sq); return <div key={p.id} data-id={p.id} data-sq={p.sq} className={'pc' + (veiled(p.code) ? ' veil' : blind === 2 ? ' disc ' + p.code[0] : '') + (mate && p.sq === checkSq && !blind ? ' fallen' + (x === 7 ? ' left' : '') : '')} style={{ transform: `translate(${x * 100}%, ${y * 100}%)` }}><i style={blind === 2 ? undefined : { backgroundImage: pieceUrl(st.pieces, p.code) }} /></div> })}
       {st.legal && !blind && legal.filter((m, i) => legal.findIndex((x) => x.to === m.to) === i).map((m) => <i key={m.to} className={`sq dot${m.captured ? ' cap' : ''}`} style={sqStyle(m.to)} />)}
       {all.length > 0 && <svg className="arrows" viewBox="0 0 8 8" aria-hidden="true">
-        {all.map((a, i) => {
-          const [x1, y1] = pos(a.from), [x2, y2] = pos(a.to), dx = x2 - x1, dy = y2 - y1, l = Math.hypot(dx, dy) || 1, ux = dx / l, uy = dy / l
-          const ex = x2 + 0.5 - ux * 0.12, ey = y2 + 0.5 - uy * 0.12, hx = ex - ux * 0.36, hy = ey - uy * 0.36
-          return <g key={i} className={'ar ' + (a.tone ?? 'best')}><line x1={x1 + 0.5 + ux * 0.3} y1={y1 + 0.5 + uy * 0.3} x2={hx} y2={hy} /><path d={`M${ex} ${ey}L${hx - uy * 0.21} ${hy + ux * 0.21}L${hx + uy * 0.21} ${hy - ux * 0.21}Z`} /></g>
-        })}
+        {all.map((a, i) => { const [x1, y1] = pos(a.from), [x2, y2] = pos(a.to); return <ArrowShape key={i} x1={x1} y1={y1} x2={x2} y2={y2} tone={a.tone} /> })}
       </svg>}
       {badge && <b key={fen + badge.square + badge.verdict} className={`badge v-${badge.verdict}${pos(badge.square)[1] ? '' : ' top'}${pos(badge.square)[0] < 7 ? '' : ' edge'}`} style={sqStyle(badge.square)} role="img" aria-label={VERDICT[badge.verdict].label}><i /><VIcon v={badge.verdict} size={30} quiet /></b>}
       {promo && <div className="promo-veil" onPointerDown={(e) => { e.stopPropagation(); setPromo(null) }}>
         <div className="promo" style={{ left: `${pos(promo.to)[0] * 12.5}%`, ...(pos(promo.to)[1] === 0 ? { top: 0 } : { bottom: 0, flexDirection: 'column-reverse' }) }}>
-          {['q', 'n', 'r', 'b'].map((k) => <button key={k} aria-label={`Umwandeln in ${NAMES[k.toUpperCase()]}`} style={{ backgroundImage: pieceUrl(st.pieces, `${turn}${k.toUpperCase()}`) }}
+          {['q', 'n', 'r', 'b'].map((k) => <button key={k} aria-label={`Umwandeln in ${NAMES[k.toUpperCase()]}`} title={NAMES[k.toUpperCase()]} style={{ backgroundImage: pieceUrl(st.pieces, `${turn}${k.toUpperCase()}`) }}
             onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); const p = promo; setPromo(null); onMove!({ ...p, promotion: k }) }} />)}
         </div>
       </div>}

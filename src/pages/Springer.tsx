@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowRight, Eye, EyeOff, Lightbulb, Play, RotateCcw, Route, Star, Undo2 } from 'lucide-react'
+import { ArrowRight, Eye, EyeOff, Lightbulb, Play, RotateCcw, Route, Star, Timer, Undo2 } from '../components/icons.tsx'
 import { Board, type Arrow } from '../components/Board.tsx'
-import { Bar, Head, Seg } from '../components/common.tsx'
-import { Count, Section, Stat } from '../components/ui.tsx'
+import { Head, Seg } from '../components/common.tsx'
+import { Count, Podium, Section, Stat } from '../components/ui.tsx'
 import { CHAPTERS, fenOf, guards, knightMoves, knightTask, shortest, SPEEDS, stage, STAGES, starsFor, type KnightTask, type Speed } from '../chess/springer.ts'
 import { count, noteRun, update, useStore } from '../state/store.ts'
 import { go, plural, sound, toTop, useKeys, useTraining, playClock } from '../ui.ts'
@@ -21,14 +21,11 @@ export default function Springer({ route }: { route: string[] }) {
 
 function Overview() {
   const s = useStore(), sum = Object.values(s.stages).reduce((a, b) => a + b, 0), next = [...Array(STAGES)].findIndex((_, i) => !s.stages[i + 1]) + 1, [speed, setSpeed] = useState<Speed>('mittel'), run = s.runs[runKey(speed)]
-  return <><Head title="Springerlauf" text="Sicher zum Ziel, in möglichst wenigen Zügen" /><div className="setup">
-    <div className="stack">{CHAPTERS.map((c, k) => { const got = [...Array(10)].reduce((a, _, i) => a + (s.stages[k * 10 + i + 1] ?? 0), 0); return <Section key={c.title} title={c.title} text={c.text} more={<span className="tag">{got} von 30 Sternen</span>}><div className="stages">{[...Array(10)].map((_, i) => { const n = k * 10 + i + 1; return <a key={n} className={n === next ? 'next' : ''} href={`#/springer/stufe/${n}`} aria-label={`Stufe ${n}, ${s.stages[n] ?? 0} von 3 Sternen`}><b>{n}</b><Stars n={s.stages[n] ?? 0} /></a> })}</div></Section> })}</div>
-    <section className="panel" aria-label="Springerlauf starten"><p className="lead"><Star size={18} className="gold" />{sum} von {STAGES * 3} Sternen</p><Bar value={sum / (STAGES * 3)} />
-      <a className="btn main cta" href={`#/springer/stufe/${next || 1}`}><Play size={18} />{next ? `Stufe ${next} spielen` : 'Von vorn spielen'}</a>
-      <p className="muted small">Der Springer darf weder auf besetzte noch auf gedeckte Felder. Geschlagen wird nicht. Drei Sterne gibt es für den kürzesten Weg ohne Fehltritt und ohne Hilfe.</p>
-      <hr /><h3>Auf Zeit</h3><Seg label="Schwierigkeit" value={speed} onChange={setSpeed} items={(Object.keys(SPEEDS) as Speed[]).map((id) => ({ id, title: SPEEDS[id] }))} />
-      <p className="muted small">90 Sekunden. Jedes Ziel zählt einen Punkt, der kürzeste Weg einen zweiten. Ein gedecktes Feld kostet {PENALTY} Sekunden. {run ? `Rekord: ${run.best}.` : 'Noch kein Rekord.'}</p>
-      <a className="btn" href={`#/springer/zeit/${speed}`}>Zum Zeitlauf</a></section></div></>
+  return <><Head title="Springerlauf" text="Sicher zum Ziel, in möglichst wenigen Zügen" />
+    <Podium hue="endspiele" art="springer" title={next ? `Stufe ${next}` : 'Alle Stufen gespielt'} text="Der Springer darf weder auf besetzte noch auf gedeckte Felder. Für den kürzesten Weg ohne Hilfe gibt es drei Sterne." value={sum / (STAGES * 3)} note={`${sum} von ${STAGES * 3} Sternen`}><a className="btn main" href={`#/springer/stufe/${next || 1}`}><Play size={17} />{next ? `Stufe ${next} spielen` : 'Von vorn spielen'}</a></Podium>
+    <div className="with-side"><div className="stack wide-g">{CHAPTERS.map((c, k) => { const got = [...Array(10)].reduce((a, _, i) => a + (s.stages[k * 10 + i + 1] ?? 0), 0); return <Section key={c.title} title={c.title} text={c.text} more={<span className="tag">{got} von 30 Sternen</span>}><div className="stages">{[...Array(10)].map((_, i) => { const n = k * 10 + i + 1; return <a key={n} className={(n === next ? 'next' : '') + (s.stages[n] ? ' done' : '')} href={`#/springer/stufe/${n}`} aria-label={`Stufe ${n}, ${s.stages[n] ?? 0} von 3 Sternen`}><b>{n}</b><Stars n={s.stages[n] ?? 0} /></a> })}</div></Section> })}</div>
+      <section className="panel" aria-label="Springerlauf auf Zeit"><h2>Auf Zeit</h2><p className="muted">Neunzig Sekunden. Jedes Ziel zählt einen Punkt, der kürzeste Weg einen zweiten. Ein gedecktes Feld kostet {PENALTY} Sekunden.</p><Seg label="Schwierigkeit" value={speed} onChange={setSpeed} items={(Object.keys(SPEEDS) as Speed[]).map((id) => ({ id, title: SPEEDS[id] }))} />
+        <p className="lead">{run ? `Rekord ${run.best}` : 'Noch kein Rekord'}</p><a className="btn" href={`#/springer/zeit/${speed}`}><Timer size={17} />Zum Zeitlauf</a></section></div></>
 }
 
 /** Prüft einen Sprung. Die Begründung nennt den Wächter, der das Feld deckt. */

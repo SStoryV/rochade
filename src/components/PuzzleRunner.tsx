@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Chess } from 'chess.js'
-import { Check, Eye, Lightbulb, Microscope, TriangleAlert } from 'lucide-react'
+import { Check, Eye, Lightbulb, Microscope, TriangleAlert } from './icons.tsx'
 import { Mascot } from './Art.tsx'
 import { Board, type Arrow, type BoardMove } from './Board.tsx'
 import { MoveList, San, Txt } from './common.tsx'

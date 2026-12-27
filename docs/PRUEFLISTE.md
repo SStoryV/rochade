@@ -47,6 +47,13 @@ Das iPhone braucht einmal eine Adresse mit https. Wie du sie bekommst, steht in 
   - Richtig ist: Eine deutsche Stimme sagt den Zug an.
   - Klappt es nicht? Es fehlt eine deutsche Stimme. Auf dem iPhone lädst du sie unter Einstellungen, Bedienungshilfen, Gesprochene Inhalte, in Windows unter Zeit und Sprache.
 
+## Beide Geräte: Aussehen
+
+- [ ] **Figuren und Brett**
+  - So geht es: Öffne „Design und Töne“ und tippe nacheinander ein paar Figurensätze und Bretter an.
+  - Richtig ist: Das große Brett oben ändert sich sofort. Alle Figuren sind scharf und auf hellen wie dunklen Feldern gut zu erkennen.
+  - Klappt es nicht? Fehlen Bilder, öffne die App einmal mit Internet und warte auf „Offline bereit“.
+
 ## Beide Geräte: Ganze Partien
 
 - [ ] **Eine Partie bis zum Ende**

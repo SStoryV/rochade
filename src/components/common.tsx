@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { ArrowLeft, ChevronFirst, ChevronLast, ChevronLeft, ChevronRight, X } from 'lucide-react'
+import { ArrowLeft, ChevronFirst, ChevronLast, ChevronLeft, ChevronRight, X } from './icons.tsx'
 import { engine, type Analysis } from '../chess/engine.ts'
 import { fmtScore, winPct, type Score } from '../chess/classify.ts'
 import { fmtSan, fmtText } from '../chess/san.ts'
@@ -18,16 +18,17 @@ export function Seg<T extends string>({ value, onChange, items, label, className
   return <div className={'seg ' + className} role="radiogroup" aria-label={label}>{items.map((i) => <button key={i.id} role="radio" aria-checked={i.id === value} className={i.id === value ? 'on' : ''} onClick={() => onChange(i.id)}>{i.title}</button>)}</div>
 }
 /** Einheitlicher Seitenkopf: Zurück, Brotkrume, Titel, Untertitel, Werkzeuge. */
-export function Head({ title, text, children, onBack }: { title: string; text?: string; children?: ReactNode; onBack?: () => void }) {
+/** deck: Auf dem Handy stehen die Knöpfe gleich breit nebeneinander, Symbol über Text. */
+export function Head({ title, text, children, onBack, deck }: { title: string; text?: string; children?: ReactNode; onBack?: () => void; deck?: boolean }) {
   const up = parentOf(useRoute())
-  return <header className={'head' + (up?.top ? ' top' : '')}>{up && <button className="icon back" aria-label="Zurück" onClick={onBack ?? back}><ArrowLeft size={22} /></button>}<div className="ttl">{up && <a className="crumb" href={'#/' + up.path}>{up.title}</a>}<h1>{title}</h1>{text && <p>{text}</p>}</div>{children && <div className="row tools">{children}</div>}</header>
+  return <header className={'head' + (up?.top ? ' top' : '')}>{up && <button className="icon back" aria-label="Zurück" onClick={onBack ?? back}><ArrowLeft size={22} /></button>}<div className="ttl">{up && <a className="crumb" href={'#/' + up.path}>{up.title}</a>}<h1>{title}</h1>{text && <p>{text}</p>}</div>{children && <div className={'row tools' + (deck ? ' deck' : '')}>{children}</div>}</header>
 }
 export function Bar({ value, tone = '' }: { value: number; tone?: string }) { return <div className={'bar ' + tone} role="progressbar" aria-valuenow={Math.round(value * 100)} aria-valuemin={0} aria-valuemax={100}><i style={{ width: `${Math.max(0, Math.min(1, value)) * 100}%` }} /></div> }
 
-/** calm: Beim Öffnen ist kein Knopf vorgewählt. */
+/** calm: Beim Öffnen ist kein Knopf vorgewählt. Ein Feld mit data-first bekommt sofort den Cursor, autoFocus wirkt in Dialogen nicht. */
 export function Dialog({ title, onClose, children, calm }: { title: string; onClose: () => void; children: ReactNode; calm?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null)
-  useEffect(() => { const d = ref.current!; if (!d.open) d.showModal(); if (calm) d.querySelector<HTMLElement>('.dlg')!.focus() }, [])
+  useEffect(() => { const d = ref.current!; if (!d.open) d.showModal(); d.querySelector<HTMLElement>(calm ? '.dlg' : '[data-first]')?.focus() }, [])
   return <dialog ref={ref} onClose={onClose} onClick={(e) => { if (e.target === ref.current) ref.current!.close() }} aria-label={title}>
     <div className="dlg" tabIndex={calm ? -1 : undefined}><div className="dlg-head"><h2>{title}</h2><button className="icon" aria-label="Schließen" onClick={() => ref.current!.close()}><X size={18} /></button></div>{children}</div>
   </dialog>

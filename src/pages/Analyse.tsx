@@ -1,7 +1,7 @@
 import { pieceUrl } from '../web.ts'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Chess, validateFen } from 'chess.js'
-import { ArrowUpToLine, Check, Copy, Eraser, FlipVertical2, FolderOpen, GraduationCap, LayoutGrid, Library, MessageSquareText, Save, ScanEye, ScrollText, ShieldAlert, Swords, Trash2, Upload } from 'lucide-react'
+import { ArrowUpToLine, Check, Copy, Eraser, FlipVertical2, FolderOpen, GraduationCap, LayoutGrid, Library, MessageSquareText, Save, ScanEye, ScrollText, ShieldAlert, Swords, Trash2, Upload } from '../components/icons.tsx'
 import { Board, type Arrow } from '../components/Board.tsx'
 import { Dialog, EvalBar, Head, Nav, San, Seg, TreeView, useAnalysis } from '../components/common.tsx'
 import { ask } from '../components/Ask.tsx'
@@ -17,7 +17,8 @@ import { reviewMoves } from '../chess/rate.ts'
 import { badgeOf, Graph, JobBar, MoveCard, MoveDialog, Summary, verdictSound } from '../components/Verdict.tsx'
 import { analyseGame, reviewOf, useJob } from '../state/analysis.ts'
 import { courseTree } from '../chess/praxis.ts'
-import { courses, germanOf, openingAt, useData, type Eco } from '../data.ts'
+import { courses, openingAt, useData, type Eco } from '../data.ts'
+import { germanName } from '../chess/names.ts'
 import { keyOf, MASTERS, resultOf } from '../content/masters.ts'
 import { saveStudy, update, useStore, running } from '../state/store.ts'
 import { go, moveSound, toTop, useKeys, useTraining } from '../ui.ts'
@@ -83,12 +84,12 @@ function Desk({ start, load }: { start: Start; load: (s: Start) => void }) {
   const marks = rev ? Object.fromEntries(rev.moves.map((m, i) => [main[i].id, m.verdict])) : {}
   const summary = rev && <Summary rev={rev} names={names} me={saved && saved.mode !== 'zwei' ? saved.color : undefined} onPick={(i) => pick(main[i])} />
   return <>
-    <Head title="Analyse" text={study ? study.name : start.course ? start.course : start.headers.White && start.headers.White !== '?' ? `${start.headers.White} gegen ${start.headers.Black}` : 'Stockfish rechnet auf deinem Gerät'}><button className="btn" onClick={() => { setSetup(true); toTop() }}><LayoutGrid size={16} />Stellung aufbauen</button><button className="btn" onClick={() => setImp(true)}><Upload size={16} />Importieren</button><a className="btn" href="#/partien"><ScrollText size={16} />Aus dem Archiv</a><button className="btn" onClick={() => setShelf(true)}><Library size={16} />Gespeichert</button><button className="btn quiet" onClick={() => load({ tree: new GameTree(), headers: {}, result: '*' })}><Eraser size={16} />Leeres Brett</button></Head>
+    <Head title="Analyse" text={study ? study.name : start.course ? start.course : start.headers.White && start.headers.White !== '?' ? `${start.headers.White} gegen ${start.headers.Black}` : 'Stockfish rechnet auf deinem Gerät'} deck><button className="btn" onClick={() => { setSetup(true); toTop() }}><LayoutGrid size={18} /><span className="wide-n">Stellung aufbauen</span><span className="only-n">Aufbauen</span></button><button className="btn" onClick={() => setImp(true)}><Upload size={18} /><span className="wide-n">Importieren</span><span className="only-n">Import</span></button><a className="btn" href="#/partien"><ScrollText size={18} /><span className="wide-n">Aus dem Archiv</span><span className="only-n">Archiv</span></a><button className="btn" onClick={() => setShelf(true)}><Library size={18} /><span className="wide-n">Gespeichert</span><span className="only-n">Ablage</span></button><button className="btn quiet" onClick={() => load({ tree: new GameTree(), headers: {}, result: '*' })}><Eraser size={18} /><span className="wide-n">Leeres Brett</span><span className="only-n">Leeren</span></button></Head>
     <div className="play-grid">
       <div className="board-col with-eval"><EvalBar score={prog === null && !pass ? finalScore(node.fen) ?? an.lines[0] ?? r?.after : undefined} flip={flip} /><Board fen={node.fen} flip={flip} movable="both" onMove={add} last={node.uci || undefined} arrows={arrows} tint={tint} badge={r ? badgeOf(r) : undefined} />
         <div className="under"><span className="turn"><i className={node.fen.split(' ')[1]} /><span className="wide-n">{node.fen.split(' ')[1] === 'w' ? 'Weiß' : 'Schwarz'} am Zug</span></span><Nav onFirst={() => pick(tree.root)} onPrev={() => node.parent && pick(node.parent)} onNext={() => node.children[0] && pick(node.children[0])} onLast={() => { let n = node; while (n.children[0]) n = n.children[0]; pick(n) }} /><button className={'icon' + (threat ? ' on' : '')} aria-pressed={threat} aria-label="Drohung zeigen" title="Was droht der Gegner? (X)" onClick={() => setThreat(!threat)}><ShieldAlert size={18} /></button><button className={'icon' + (read ? ' on' : '')} aria-pressed={read} aria-label="Stellung lesen" title="Stellung lesen: Feldkontrolle und Merkmale (K)" onClick={() => setRead(!read)}><ScanEye size={18} /></button><button className="icon" aria-label="Brett drehen" title="Brett drehen (F)" onClick={() => setFlip(!flip)}><FlipVertical2 size={18} /></button></div></div>
       <section className="panel" aria-label="Analyse">
-        <div className="line-title"><h2>{name ? germanOf(name.name) ?? name.name : tree.root.fen === START_FEN ? 'Grundstellung' : 'Eigene Stellung'}</h2>{name && <span className="tag">{name.eco}</span>}{name && germanOf(name.name) && <small className="en">{name.name}</small>}</div>
+        <div className="line-title"><h2>{name ? germanName(name.name) : tree.root.fen === START_FEN ? 'Grundstellung' : 'Eigene Stellung'}</h2>{name && <span className="tag">{name.eco}</span>}{name && germanName(name.name) !== name.name && <small className="en">{name.name}</small>}</div>
         {draft && !main.length && <div className="banner"><p>Deine letzte Analyse ist noch da.</p><button className="btn" onClick={() => load(draft)}>Fortsetzen</button></div>}
         {err && <p className="error" role="alert">{err}</p>}
         {threat && <p className="threat" aria-live="polite"><ShieldAlert size={18} />{!pass ? 'Im Schach oder nach dem Ende der Partie gibt es keine Drohung.' : danger.lines[0] ? <span>Ohne Antwort käme <San san={pvToSan(pass, danger.lines[0].pv, 1)[0]} />, Bewertung dann {fmtScore(danger.lines[0])}.</span> : 'Die Drohung wird gesucht.'}</p>}
@@ -110,7 +111,7 @@ function Desk({ start, load }: { start: Start; load: (s: Start) => void }) {
     </div>
     {win && rev && mi >= 0 && <MoveDialog review={rev} fens={mainFens} ply={mi} flip={flip} onPly={(i) => setNode(main[i])} onClose={() => setWin(false)} />}
     {shelf && <Studies onClose={() => setShelf(false)} />}
-    {keep && <SaveStudy name={study?.name ?? start.course ?? (start.headers.White && start.headers.White !== '?' ? `${start.headers.White} – ${start.headers.Black}` : name ? germanOf(name.name) ?? name.name : 'Meine Analyse')} known={!!study} onClose={() => setKeep(false)} onSave={(n, fresh) => { let id: string | null = null; update((x) => { id = saveStudy(x, { id: fresh ? undefined : study?.id, name: n, pgn: toPgn(tree, start.headers, start.result) }) }); if (id) { setStudy({ id, name: n }); setKeep(false) } return !!id }} />}
+    {keep && <SaveStudy name={study?.name ?? start.course ?? (start.headers.White && start.headers.White !== '?' ? `${start.headers.White} – ${start.headers.Black}` : name ? germanName(name.name) : 'Meine Analyse')} known={!!study} onClose={() => setKeep(false)} onSave={(n, fresh) => { let id: string | null = null; update((x) => { id = saveStudy(x, { id: fresh ? undefined : study?.id, name: n, pgn: toPgn(tree, start.headers, start.result) }) }); if (id) { setStudy({ id, name: n }); setKeep(false) } return !!id }} />}
     {imp && <Import onClose={() => setImp(false)} onLoad={(x) => { setImp(false); load(x) }} />}
   </>
 }
@@ -118,7 +119,7 @@ function Desk({ start, load }: { start: Start; load: (s: Start) => void }) {
 const NAG_NAME: Record<number, string> = { 1: 'Guter Zug', 2: 'Fehler', 3: 'Glänzender Zug', 4: 'Grober Fehler', 5: 'Interessant', 6: 'Zweifelhaft' }
 function SaveStudy({ name, known, onSave, onClose }: { name: string; known: boolean; onSave: (name: string, fresh: boolean) => boolean; onClose: () => void }) {
   const [n, setN] = useState(name), [full, setFull] = useState(false), put = (fresh: boolean) => setFull(!onSave(n, fresh))
-  return <Dialog title="Analyse speichern" onClose={onClose}><form className="stack" onSubmit={(e) => { e.preventDefault(); put(false) }}><label className="field"><span>Name</span><input autoFocus value={n} maxLength={80} onChange={(e) => setN(e.target.value)} /></label><p className="muted small">Gespeichert werden alle Züge mit Varianten, Zeichen und Kommentaren.</p>{full && <p className="error" role="alert">Der Platz für Analysen ist voll. Lösche unter „Gespeichert“ eine ältere.</p>}
+  return <Dialog title="Analyse speichern" onClose={onClose}><form className="stack" onSubmit={(e) => { e.preventDefault(); put(false) }}><label className="field"><span>Name</span><input data-first value={n} maxLength={80} onChange={(e) => setN(e.target.value)} /></label><p className="muted small">Gespeichert werden alle Züge mit Varianten, Zeichen und Kommentaren.</p>{full && <p className="error" role="alert">Der Platz für Analysen ist voll. Lösche unter „Gespeichert“ eine ältere.</p>}
     <div className="actions"><button className="btn main" type="submit"><Save size={16} />{known ? 'Überschreiben' : 'Speichern'}</button>{known && <button className="btn" type="button" onClick={() => put(true)}>Als neue Analyse</button>}</div></form></Dialog>
 }
 function Studies({ onClose }: { onClose: () => void }) {
@@ -135,7 +136,7 @@ function Import({ onClose, onLoad }: { onClose: () => void; onLoad: (s: Start) =
     try { const g = parsePgn(t).filter((x) => x.tree.root.children.length || x.headers.FEN); if (!g.length) throw new Error('Kein gültiges PGN oder FEN erkannt'); if (g.length === 1) use(g[0]); else setList(g) } catch (e) { setErr((e as Error).message + '.') }
   }
   return <Dialog title="Partie oder Stellung importieren" onClose={onClose}>
-    <label className="field"><span>PGN oder FEN</span><textarea rows={9} value={text} onChange={(e) => setText(e.target.value)} placeholder="1. e4 e5 2. Nf3 …" /></label>
+    <label className="field"><span>PGN oder FEN</span><textarea data-first rows={9} value={text} onChange={(e) => setText(e.target.value)} placeholder="1. e4 e5 2. Nf3 …" /></label>
     <input ref={file} type="file" accept=".pgn,.txt" hidden onChange={async (e) => { const f = e.target.files?.[0]; if (f) { const t = await f.text(); setText(t.slice(0, 200000)); read(t) } }} />
     {err && <p className="error" role="alert">{err}</p>}
     {list.length > 0 && <div className="eco-list pick">{list.slice(0, 200).map((g, i) => <button key={i} onClick={() => use(g)}><span className="eco">{g.result}</span><span><b>{g.headers.White ?? '?'} – {g.headers.Black ?? '?'}</b><small>{[g.headers.Event, g.headers.Date].filter(Boolean).join(', ')}</small></span></button>)}</div>}

@@ -2,7 +2,36 @@
 
 Stand: 27. Dezember 2026. Rochade ist für den privaten Gebrauch gemacht: kein Konto, keine Werbung, keine Kosten, kein eigener Server. Alle Daten bleiben auf dem Gerät.
 
-## Neu in dieser Fassung
+## Neu in dieser Fassung (1.2)
+
+- **Neues Aussehen für die ganze App:** ein gemeinsames System aus Farben, Schrift, Abständen, Karten und Knöpfen, hell und dunkel. Eigene Schriften für Überschriften und Text, einheitliche Symbole, neues App-Symbol auch für `Rochade.exe`.
+- **Neue Figuren und Bretter:** sechs flache Sätze mit Material (Metall, Gold, Roségold, Holz, Glas, Neon) und vier in 3D (Klub, Staunton, Messing, Marmor), dazu Bretter aus Walnuss, Ahorn, Eiche, Marmor und Stein. „Metall“ auf Walnuss ist der neue Standard, solange noch nichts anderes gewählt war. Alle früheren Sätze und Bretter bleiben wählbar.
+- **Auswahl als Galerie:** Jeder Satz und jedes Brett steht als echte Vorschau da, oben zeigt ein großes Brett die Mischung sofort.
+- **Startseite mit Tagesplan:** eine Reihe mit Zeitangabe, dazu Tagesziel, Serie, laufende Partie, Tagesrätsel und Hinweise aus den eigenen Daten.
+- **Fortschritt neu:** drei Bereiche (Überblick, Partien, Training) mit Verlauf, Phasen, Fehlern nach Zugnummer, Bilanz je Gegner und den nächsten Wiederholungen.
+- **Lücken im Repertoire:** Welche häufigen Gegnerzüge sind noch nicht vorbereitet? Gerechnet mit den Partien, die dem Explorer beiliegen.
+- **Eröffnungen auf Deutsch:** deutsche Namen in Kursen, Explorer, Partien und Suche, englische werden weiter gefunden.
+- **Züge tippen:** Am PC lassen sich Züge in einer Partie einfach schreiben, zum Beispiel `Sf3`.
+- **Vollbild am PC:** Die Knöpfe stehen neben dem Brett, das Brett nutzt fast die ganze Höhe.
+- **Schneller Start:** Kurse werden beim Bauen geprüft und nicht mehr bei jedem Start. In einer Simulation mit vierfach gebremstem Prozessor erscheint die Startseite nach 1,0 statt 3,4 Sekunden.
+
+## Behobene Fehler in dieser Fassung
+
+| Fehler | Folge | Jetzt |
+| --- | --- | --- |
+| Brett am PC höher als das Fenster (Lektionen, Taktik, Endspiele, Meisterpartien, Springerlauf) | untere Reihe und Leiste abgeschnitten | Das Brett richtet sich nach der Fensterhöhe, geprüft auf 22 Seiten |
+| Vollbild am Handy quer | Knöpfe ragten ins Brett, beim Blindschach lagen Ansage und Eingabe übereinander | feste Plätze, der Test prüft es |
+| Blindschach am Handy | Brett saß nicht mittig | behoben |
+| Suche und Importfenster | Beim Öffnen war „Schließen“ gewählt, Tippen lief ins Leere | Das Eingabefeld hat sofort den Cursor |
+| Alle Kurse wurden bei jedem Start Zug für Zug nachgespielt | spürbare Wartezeit am Handy | geschieht beim Bauen der App |
+| Game Review rechnete die Erklärungen bei jedem Öffnen neu | kurzes Stocken | einmal je Partie, die Seite erscheint sofort |
+| Das Verlassen einer beendeten Partie wurde erst nach 0,6 Sekunden gespeichert | Bei einem Abbruch genau dann blieb ein Rest im Spielstand | wird sofort gespeichert |
+| Unbekanntes Taktikthema in der Adresse | keine Aufgaben | gemischte Aufgaben |
+| Kurstitel an sechs Stellen unterschiedlich gekürzt | uneinheitliche Namen | eine gemeinsame Regel |
+| Geschlagene schwarze Figuren auf dunklem Grund | kaum zu erkennen | heller Untergrund |
+| Drei Stilregeln galten versehentlich auch auf anderen Seiten | graue Balken, Text unter grüner Fläche | getrennte Namen |
+
+## Vorige Fassungen
 
 - **Aktualisierung am iPhone:** Die App sucht bei jeder Rückkehr und alle fünf Minuten nach einer neuen Fassung. Kurz nach dem Öffnen erscheint sie von selbst, sonst über einen Hinweis oben auf der Seite.
 - **Wie weit bin ich:** Taktik, Endspiele, Lektionen, Meisterpartien und Springerlauf zeigen beim Lösen, wie viel schon geschafft ist, zum Beispiel „1 von 15.185 Taktikaufgaben gelöst“. Jede Aufgabe zählt einmal, auch mit Umweg. Ein gezeigter Zug oder eine gezeigte Lösung zählt nicht. Neue Aufgaben kommen zuerst.
@@ -12,8 +41,16 @@ Stand: 27. Dezember 2026. Rochade ist für den privaten Gebrauch gemacht: kein K
 - **Neue Geräusche:** Holzschläge aus freien Klangbibliotheken statt berechneter Töne. Neun Fassungen für den Zug, sechs für das Schlagen, je drei für Rochade und Schach, dazu ein eigener Klang für Matt und ein leises Geräusch beim Aufnehmen einer Figur. Die Klänge Pop, Glas und Retro sind entfernt. Zur Wahl stehen drei Bretter: Turnierbrett, mit Filz, schweres Brett.
 - **Ergebnis nach jeder Partie** mit „Partie analysieren“, „Nochmal spielen“, „Partie ansehen“ und „Zurück zum Hauptmenü“.
 - **Aus einer laufenden Partie ins Hauptmenü:** unter „Optionen“. Die Partie wartet dort zum Weiterspielen.
+- **Eröffnungen überarbeitet:** 26 neue Varianten, zusammen 357, vor allem in Nimzo-Indisch, Katalanisch, Wolga-Gambit und im Schottischen Gambit. 554 fehlende Erklärungen ergänzt. Jeder Kurs hat jetzt Pläne nach der Eröffnung und typische Fehler.
+- **Ehrliche Bewertung:** Am Ende jeder Variante steht das Urteil von Stockfish. Bei scharfen Gambits wie Alien oder Halloween sieht man damit, dass sie bei richtiger Antwort objektiv schlechter sind.
+- **Stellung einschätzen:** neue Übung. Wer steht besser und warum?
+- **Stellung lesen** im Analysebrett (Taste K): Feldkontrolle in Farben, dazu Material, Königslage, Bauernschwächen, offene Linien und ungedeckte Figuren.
+- **App-Prüfung:** Selbsttest auf Knopfdruck und Checkliste für Windows und iPhone. Zum Ausdrucken auch als `PRUEFLISTE.md`.
+- **Neue Oberfläche** für Start, Spielen und die Kursseiten: Brett schon beim Einrichten der Partie, Tagesrätsel mit Brett, nächste Variante auf der Startseite, Varianten nach Haupt, Neben und Fallen geordnet.
 
-## Behobene Fehler in dieser Fassung
+Die Klangqualität wurde nur gemessen (Pegel, Anschlag, Ausklang, Unterschiede), nicht angehört.
+
+## Früher behobene Fehler
 
 | Fehler | Folge | Jetzt |
 | --- | --- | --- |
@@ -22,22 +59,6 @@ Stand: 27. Dezember 2026. Rochade ist für den privaten Gebrauch gemacht: kein K
 | Der Ton zum Ergebnis schnitt den letzten Zug ab | Schach und Matt kaum hörbar | Ergebnis folgt nach dem Zug |
 | Taktik und Lösungen spielten immer den normalen Zugton | Schlagen und Schach klangen falsch | richtiger Ton zum Zug |
 | Lautstärkeregler wirkte erst beim nächsten Ton | verzögert | wirkt sofort |
-
-Die Klangqualität wurde nur gemessen (Pegel, Anschlag, Ausklang, Unterschiede), nicht angehört.
-
-## Vorige Fassung
-
-- **Eröffnungen überarbeitet:** 26 neue Varianten, zusammen 357, vor allem in Nimzo-Indisch, Katalanisch, Wolga-Gambit und im Schottischen Gambit. 554 fehlende Erklärungen ergänzt. Jeder Kurs hat jetzt Pläne nach der Eröffnung und typische Fehler.
-- **Ehrliche Bewertung:** Am Ende jeder Variante steht das Urteil von Stockfish. Bei scharfen Gambits wie Alien oder Halloween sieht man damit, dass sie bei richtiger Antwort objektiv schlechter sind.
-- **Stellung einschätzen:** neue Übung. Wer steht besser und warum?
-- **Stellung lesen** im Analysebrett (Taste K): Feldkontrolle in Farben, dazu Material, Königslage, Bauernschwächen, offene Linien und ungedeckte Figuren.
-- **App-Prüfung:** Selbsttest auf Knopfdruck und Checkliste für Windows und iPhone. Zum Ausdrucken auch als `PRUEFLISTE.md`.
-- **Neue Oberfläche** für Start, Spielen und die Kursseiten: Brett schon beim Einrichten der Partie, Tagesrätsel mit Brett, nächste Variante auf der Startseite, Varianten nach Haupt, Neben und Fallen geordnet.
-
-## Früher behobene Fehler
-
-| Fehler | Folge | Jetzt |
-| --- | --- | --- |
 | Partie-Test blieb selten hängen (etwa 1 von 15 Läufen) | Test meldete kein Matt | siehe unten |
 | Stockfish bekam vor jeder Suche alle Einstellungen neu | unnötige Arbeit, mögliche Wartezeit | nur Geändertes wird gesendet, und eine stumme Engine wird neu gestartet |
 | Computerzug konnte nach einem Fehler ausbleiben | Partie stand | Zug wird geprüft und wiederholt, danach gibt es „Noch einmal“ |
@@ -60,16 +81,16 @@ Die Klangqualität wurde nur gemessen (Pegel, Anschlag, Ausklang, Unterschiede),
 
 | Womit | Was | Ergebnis |
 | --- | --- | --- |
-| Automatische Tests (Node, Go) | Regeln, Inhalte, Speichern, Sicherungen, Zugriffsschutz | 285 und 4 bestanden |
-| Stockfish-Prüfläufe | alle neuen Varianten, Lektionen, 22 Endspiele, Zugbewertungen | bestanden |
-| Chromium am PC (Browsersimulation) | 55 Bedientests: ganze Partie bis zum Matt, jedes Partieende mit allen Ausgängen, jeder Ton, Review, Training, Sicherung laden und speichern, Absturz, Unterbrechung | bestanden |
+| Automatische Tests (Node, Go) | Regeln, Inhalte, Speichern, Sicherungen, Zugriffsschutz, gepackte Kurse | 313 und 4 bestanden |
+| Stockfish-Prüfläufe | Varianten, Lektionen, 22 Endspiele, Zugbewertungen (Inhalte seither unverändert) | bestanden, in der vorigen Fassung |
+| Chromium am PC (Browsersimulation) | 57 Bedientests: ganze Partie bis zum Matt, jedes Partieende mit allen Ausgängen, jeder Ton, Review, Training, Sicherung laden und speichern, Absturz, Unterbrechung | bestanden |
 | Chromium mit iPhone-Maßen (Simulation) | Installation, Update, Start ohne Netz, Partie, Berührungen, 22 Seiten in 320 bis 844 Punkten Breite | bestanden |
 | WebKitGTK 2.52 unter Linux (Technik von Safari, aber nicht Safari) | Start ohne Server, abgebrochener Download, harter Abbruch mitten in der Partie, Ton nach Unterbrechung | bestanden |
 | Wine unter Linux (kein Windows) | `Rochade.exe` startet, liefert aus, speichert unter AppData, übersteht harten Abbruch und beschädigte Datei | bestanden |
 | **Echtes Safari** | | **nicht geprüft** |
 | **Echtes iPhone** | | **nicht geprüft** |
 | **Echtes Windows** | | **nicht geprüft** |
-| GitHub Actions und Pages | Bau, Tests und Bereitstellung der iPhone-Fassung | gelaufen, bestanden |
+| GitHub Actions und Pages | Bau, Tests und Bereitstellung der iPhone-Fassung | siehe Reiter „Actions“ |
 
 ## Noch am echten Gerät zu prüfen
 

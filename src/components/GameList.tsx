@@ -1,4 +1,4 @@
-import { ChevronRight } from 'lucide-react'
+import { ChevronRight } from './icons.tsx'
 import { Portrait } from './Art.tsx'
 import { VIcon } from './VerdictIcon.tsx'
 import { botOf, foeOf } from '../content/bots.ts'
