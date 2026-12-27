@@ -1,0 +1,66 @@
+import { useMemo, useState } from 'react'
+import { CalendarDays, Play, Shuffle, Target, Timer } from 'lucide-react'
+import { Bar, Head, Seg } from '../components/common.tsx'
+import { PuzzleRunner } from '../components/PuzzleRunner.tsx'
+import { DIFFICULTY, THEMES, themeTitle, useData, type PuzzleSet } from '../data.ts'
+import { Section, Stat } from '../components/ui.tsx'
+import { Ahead } from './Ahead.tsx'
+import { Sprint, SPRINTS } from './Sprint.tsx'
+import { dailyIndex, itemAt } from '../chess/puzzle.ts'
+import { queue } from '../state/fehler.ts'
+import { today, update, useStore } from '../state/store.ts'
+import { go, plural, useTraining } from '../ui.ts'
+
+/** Passende Aufgaben zu Thema und Stufe. Zuletzt gelöste werden gemieden, solange genug andere da sind. */
+export function pool(d: PuzzleSet, theme: string, level: string, rating: number, recent: string[]) {
+  const tags = THEMES.find((t) => t.id === theme)?.tags.map((t) => d.themes.indexOf(t)), diff = DIFFICULTY.find((x) => x.id === level)
+  const all = d.puzzles.flatMap((p, i) => (!tags || p[4].some((t) => tags.includes(t))) && (!diff || (p[3] >= diff.min && p[3] < diff.max)) ? [i] : [])
+  const seen = new Set(recent), unseen = all.filter((i) => !seen.has(d.puzzles[i][0])), base = unseen.length ? unseen : all
+  if (diff) return base
+  const near = [150, 300, 600].map((w) => base.filter((i) => Math.abs(d.puzzles[i][3] - rating) <= w)).find((x) => x.length >= 8)
+  return near ?? base
+}
+
+export default function Tactics({ route }: { route: string[] }) {
+  useTraining('taktik')
+  const d = useData<PuzzleSet>('puzzles'), [, theme = '', lv = 'auto'] = route
+  if (d === undefined) return <div className="loading">Lädt …</div>
+  if (d === null) return <><Head title="Taktik" /><p className="error">Die Aufgabendatenbank fehlt in dieser Installation.</p></>
+  if (theme === 'tag') return <Daily d={d} />
+  if (theme === 'voraus') return <Ahead d={d} />
+  if (theme === 'sprint') return <Sprint key={lv} d={d} mode={lv} />
+  if (theme && theme !== 'themen') return <Session key={theme + lv} d={d} theme={theme} level={lv} />
+  return <Hub d={d} />
+}
+
+function Hub({ d }: { d: PuzzleSet }) {
+  const s = useStore(), p = s.puzzles, [level, setLevel] = useState('auto'), [sort, setSort] = useState<'alle' | 'schwach'>('alle'), tried = p.solved + p.failed, wrong = queue(s).filter((x) => x.due).length, daily = s.daily[today()], best = Math.max(...SPRINTS.map((x) => s.runs['sprint-' + x.id]?.best ?? 0))
+  const x = DIFFICULTY.find((y) => y.id === level), range = !x ? 'Passt sich deiner Wertung an' : x.max > 3000 ? `Ab Wertung ${x.min}` : x.min ? `Wertung ${x.min} bis ${x.max}` : `Bis Wertung ${x.max}`
+  const list = THEMES.map((t) => { const y = p.themes[t.id] ?? [0, 0], n = y[0] + y[1]; return { t, n, rate: n ? y[0] / n : null } }), shown = sort === 'alle' ? list : list.filter((y) => y.n >= 3).sort((a, b) => a.rate! - b.rate!)
+  return <><Head title="Taktik" text={`${d.puzzles.length.toLocaleString('de-DE')} geprüfte Aufgaben aus echten Partien`}><button className="btn main" onClick={() => go(`taktik/zufall/${level}`)}><Play size={16} />Aufgaben lösen</button></Head>
+    <div className="statgrid"><Stat label="Taktikwertung" value={p.rating} /><Stat label="Gelöst" value={p.solved.toLocaleString('de-DE')} /><Stat label="Erfolgsquote" value={tried ? Math.round((p.solved / tried) * 100) + ' %' : '–'} note={plural(tried, 'Versuch', 'Versuche')} /><Stat label="In Folge" value={p.streak} note={`Rekord ${p.best}`} /></div>
+    <Section title="Spielarten"><div className="modes">
+      <button className="mode first" onClick={() => go(`taktik/zufall/${level}`)}><Shuffle size={24} /><b>Gemischt</b><small>Alle Motive. Du weißt vorher nicht, was kommt.</small></button>
+      <a className="mode" href="#/taktik/tag"><CalendarDays size={24} /><b>Tägliches Rätsel</b><small>{daily === undefined ? 'Für heute noch offen' : daily ? 'Heute auf Anhieb gelöst' : 'Heute mit Umweg gelöst'}</small></a>
+      <a className="mode" href="#/taktik/sprint"><Timer size={24} /><b>Sprint</b><small>{best ? `Dein Rekord: ${best}` : 'Auf Zeit, drei Fehler erlaubt'}</small></a>
+      <a className="mode" href="#/fehler"><Target size={24} /><b>Meine Fehler</b><small>{wrong ? `${wrong} jetzt dran` : 'Aus deinen eigenen Partien'}</small></a></div></Section>
+    <Section title="Nach Motiv" text={range} more={<Seg label="Reihenfolge" value={sort} onChange={setSort} items={[{ id: 'alle', title: 'Alle' }, { id: 'schwach', title: 'Schwächste zuerst' }]} />}>
+      <div className="filters" role="group" aria-label="Schwierigkeit">{[{ id: 'auto', title: 'Automatisch' }, ...DIFFICULTY].map((y) => <button key={y.id} className={'chip' + (level === y.id ? ' on' : '')} aria-pressed={level === y.id} onClick={() => setLevel(y.id)}>{y.title}</button>)}</div>
+      {shown.length ? <div className="themes">{shown.map(({ t, n, rate }) => <a key={t.id} href={`#/taktik/${t.id}/${level}`}><b>{t.title}</b><small>{t.text}</small><span className="score-l"><Bar value={rate ?? 0} tone={rate !== null && n >= 3 ? (rate < 0.5 ? 'bad' : rate < 0.7 ? 'warn' : '') : ''} /><small>{rate === null ? 'Neu' : `${Math.round(rate * 100)} % von ${n}`}</small></span></a>)}</div> : <p className="muted">Ab drei Versuchen je Motiv lässt sich sagen, was dir schwerfällt.</p>}</Section>
+    <p className="muted small">{d.source}</p></>
+}
+
+function Session({ d, theme, level }: { d: PuzzleSet; theme: string; level: string }) {
+  const s = useStore(), [n, setN] = useState(0), [score, setScore] = useState<boolean[]>([])
+  const title = theme === 'zufall' ? 'Zufällige Taktik' : themeTitle(theme)
+  const item = useMemo(() => { const c = pool(d, theme, level, s.puzzles.rating, s.puzzles.recent); return c.length ? itemAt(d, c[Math.floor(Math.random() * c.length)]) : null }, [n])
+  return <>
+    <Head title={title} text={level === 'auto' ? 'Automatische Schwierigkeit' : DIFFICULTY.find((x) => x.id === level)?.title}><div className="score" aria-label="Verlauf dieser Sitzung">{score.slice(-12).map((x, i) => <i key={i} className={x ? 'ok' : 'no'} />)}</div><span className="tag">Wertung {s.puzzles.rating}</span></Head>
+    {item ? <PuzzleRunner key={item.id + n} item={item} rated onNext={() => setN(n + 1)} onResult={(ok) => setScore((x) => [...x, ok])} /> : <p className="muted pad">Zu diesem Motiv gibt es auf dieser Stufe keine Aufgabe. Wähle eine andere Stufe.</p>}
+  </>
+}
+
+function Daily({ d }: { d: PuzzleSet }) {
+  const day = useState(() => today())[0], item = useMemo(() => itemAt(d, dailyIndex(d, day)), [day])
+  return <><Head title="Tägliches Rätsel" text={new Date().toLocaleDateString('de-DE', { day: 'numeric', month: 'long' })} /><PuzzleRunner item={item} rated={false} nextTitle="Weiter trainieren" onNext={() => go('taktik/zufall/auto')} onResult={(ok) => update((s) => { s.daily[day] ??= ok })} /></>
+}

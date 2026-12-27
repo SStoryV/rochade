@@ -1,0 +1,18 @@
+node_modules/
+# Gebautes, entsteht jedes Mal neu
+dist/
+dist-web/
+dist-iphone/
+server/dist/
+release/
+public/engine/
+public/data/eco.json
+# Persönliches gehört nie ins Repository: Spielstände, Sicherungen, Zugangsdaten
+rochade-*.json
+fortschritt*.json*
+Sicherungen/
+*.log
+.env*
+.claude/
+.DS_Store
+Thumbs.db

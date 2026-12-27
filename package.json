@@ -1,0 +1,33 @@
+{
+  "name": "rochade",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "license": "GPL-3.0-or-later",
+  "scripts": {
+    "dev": "node scripts/copy-engine.mjs && vite",
+    "build": "node scripts/copy-engine.mjs && node scripts/build-eco.mjs && tsc --noEmit && vite build",
+    "test": "vitest run",
+    "verify": "vitest run tests/content.test.ts && node scripts/verify-engine.mjs",
+    "web": "node scripts/build-web.mjs",
+    "iphone": "node scripts/build-iphone.mjs",
+    "windows": "npm run build && node scripts/build-windows.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/figtree": "^6.0.0",
+    "chess.js": "^1.4.0",
+    "lucide-react": "^1.96.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "stockfish": "^19.0.2",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}

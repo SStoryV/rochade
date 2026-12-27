@@ -1,0 +1,79 @@
+# Zusätzliche Prüfung auf Windows und mit WebKit, der Browsertechnik von Safari.
+# Startet nur von Hand: Actions, "Windows und WebKit prüfen", "Run workflow".
+name: Windows und WebKit prüfen
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  bauen:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: server/go.mod
+          cache: false
+      - run: npm ci
+      - run: npm run windows
+      - run: npm run iphone
+      - run: go test ./...
+        working-directory: server
+      - uses: actions/upload-artifact@v6
+        with:
+          name: Rochade-Windows
+          path: release/Rochade.exe
+      - uses: actions/upload-artifact@v6
+        with:
+          name: dist-iphone
+          path: dist-iphone
+      - uses: actions/upload-artifact@v6
+        with:
+          name: dist
+          path: dist
+  windows:
+    needs: bauen
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v7
+        with:
+          name: Rochade-Windows
+          path: release
+      - uses: actions/download-artifact@v7
+        with:
+          name: dist
+          path: dist
+      - run: npm ci && npm install --no-save playwright && npx playwright install chromium
+      - name: Programm starten und bedienen
+        shell: pwsh
+        run: |
+          $p = Start-Process release\Rochade.exe -ArgumentList '-no-window','-data',"$env:RUNNER_TEMP\rochade" -PassThru
+          Start-Sleep 4
+          if ((Invoke-WebRequest http://127.0.0.1:47615/api/ping -UseBasicParsing).Content -ne 'rochade') { throw 'Programm antwortet nicht' }
+          node e2e/app.mjs navigation partie speichern karten blind
+          $code = $LASTEXITCODE
+          Stop-Process -Id $p.Id
+          exit $code
+  webkit:
+    needs: bauen
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v7
+        with:
+          name: dist-iphone
+          path: dist-iphone
+      - run: npm ci && npm install --no-save playwright && npx playwright install webkit
+      - run: node e2e/iphone.mjs
+        env:
+          BROWSER: webkit
